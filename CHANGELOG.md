@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+
+- Lazy-created collapsed Rule, Panel, and Field settings content to reduce unnecessary initial rendering work.
+- Preserved expanded editor sections while rebuilding the settings page after structural changes.
+
 ## 1.1.0
 
 - Added a per-panel **Show only empty fields** option for building focused missing-metadata panels.

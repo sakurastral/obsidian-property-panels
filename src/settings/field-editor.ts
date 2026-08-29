@@ -4,6 +4,7 @@ import type { OptionItem, OptionSourceConfig, PropertyFieldConfig, PropertyField
 import { cloneField, moveItem, parseOptionalNumber, sourceForType } from "./editor-utils";
 import type { FolderSuggestAttacher } from "./folder-path-suggest";
 import type { IconSuggestAttacher } from "./icon-suggest";
+import { renderLazyDetailsContent, type EditorOpenResolver } from "./lazy-details";
 
 const FIELD_TYPES: PropertyFieldType[] = ["text", "textarea", "number", "toggle", "select", "multi-select", "date", "datetime", "progress", "rating", "readonly", "link", "divider"];
 const SOURCE_TYPES: OptionSourceConfig["type"][] = ["static", "file-property", "markdown-list", "folder"];
@@ -15,14 +16,15 @@ export function renderFieldEditor(
   rerender: () => void,
   attachFolderSuggest: FolderSuggestAttacher,
   attachIconSuggest: IconSuggestAttacher,
-  scope = "fields"
+  scope: string,
+  resolveOpen: EditorOpenResolver
 ): void {
   const list = parent.createDiv({ cls: "property-panels-editor-list property-panels-field-editor-list" });
   fields.forEach((field, index) => {
     const divider = field.type === "divider";
     const card = list.createEl("details", { cls: "property-panels-editor-card property-panels-field-editor" });
-    card.dataset.propertyPanelsEditorKey = `${scope}:field:${field.id}`;
-    card.open = true;
+    const editorKey = `${scope}:field:${field.id}`;
+    card.dataset.propertyPanelsEditorKey = editorKey;
     const header = card.createEl("summary", { cls: "property-panels-editor-card-header" });
     header.createEl("strong", { text: divider ? "Horizontal divider" : field.label || field.property || "Unnamed field" });
     const actions = header.createDiv({ cls: "property-panels-editor-actions" });
@@ -31,8 +33,9 @@ export function renderFieldEditor(
     actionButton(actions, "Copy", "Duplicate field", false, async () => { fields.splice(index + 1, 0, cloneField(field)); await persist(plugin, rerender); });
     actionButton(actions, "Delete", "Delete field", false, async () => { fields.splice(index, 1); await persist(plugin, rerender); }, true);
 
-    const grid = card.createDiv({ cls: "property-panels-editor-grid" });
-    if (!divider) {
+    renderLazyDetailsContent(card, resolveOpen(editorKey, true), () => {
+      const grid = card.createDiv({ cls: "property-panels-editor-grid" });
+      if (!divider) {
       new Setting(grid).setName("Property").addText((text) => text.setValue(field.property).setPlaceholder("Description").onChange(async (value) => {
         field.property = value.trim(); await plugin.saveSettings();
       }));
@@ -40,8 +43,8 @@ export function renderFieldEditor(
         if (value.trim()) field.label = value; else delete field.label;
         await plugin.saveSettings();
       }));
-    }
-    new Setting(grid).setName("Type").addDropdown((dropdown) => {
+      }
+      new Setting(grid).setName("Type").addDropdown((dropdown) => {
       FIELD_TYPES.forEach((type) => { dropdown.addOption(type, type); });
       dropdown.setValue(field.type).onChange(async (value) => {
         const wasDivider = field.type === "divider";
@@ -60,8 +63,8 @@ export function renderFieldEditor(
         }
         await persist(plugin, rerender);
       });
-    });
-    if (!divider) {
+      });
+      if (!divider) {
       new Setting(grid).setName("Label display").addDropdown((dropdown) => dropdown
         .addOptions({ "icon-label": "Icon and label", visible: "Label only", "icon-only": "Icon only", hidden: "Hidden" })
         .setValue(field.labelDisplay).onChange(async (value) => { field.labelDisplay = value as PropertyFieldConfig["labelDisplay"]; await persist(plugin, rerender); }));
@@ -77,14 +80,14 @@ export function renderFieldEditor(
           });
         });
       }
-    }
-    new Setting(grid).setName("Visible").addToggle((toggle) => toggle.setValue(field.visible).onChange(async (value) => { field.visible = value; await plugin.saveSettings(); }));
-    if (!divider) {
+      }
+      new Setting(grid).setName("Visible").addToggle((toggle) => toggle.setValue(field.visible).onChange(async (value) => { field.visible = value; await plugin.saveSettings(); }));
+      if (!divider) {
       new Setting(grid).setName("Show when empty").setDesc("Keep this field visible when its frontmatter value is empty.")
         .addToggle((toggle) => toggle.setValue(field.showWhenEmpty).onChange(async (value) => { field.showWhenEmpty = value; await plugin.saveSettings(); }));
       new Setting(grid).setName("Editable").addToggle((toggle) => toggle.setValue(field.editable).setDisabled(field.type === "readonly" || field.type === "link").onChange(async (value) => { field.editable = value; await plugin.saveSettings(); }));
-    }
-    new Setting(grid)
+      }
+      new Setting(grid)
       .setName("Column span")
       .setDesc("Number of panel grid columns occupied. Limited by the panel's column count.")
       .addText((text) => {
@@ -100,7 +103,7 @@ export function renderFieldEditor(
           }
         });
       });
-    if (!divider) {
+      if (!divider) {
       new Setting(grid).setName("Long value display").addDropdown((dropdown) => dropdown
         .addOptions({ wrap: "Wrap long words", truncate: "Truncate with ellipsis" })
         .setValue(field.longText)
@@ -108,14 +111,15 @@ export function renderFieldEditor(
           field.longText = value as PropertyFieldConfig["longText"];
           await plugin.saveSettings();
         }));
-    }
-    if (field.type === "text" || field.type === "textarea") {
+      }
+      if (field.type === "text" || field.type === "textarea") {
       new Setting(grid).setName("Placeholder").addText((text) => text.setValue(field.placeholder ?? "").onChange(async (value) => {
         if (value) field.placeholder = value; else delete field.placeholder;
         await plugin.saveSettings();
       }));
-    }
-    if (!divider) renderTypeSettings(card, field, plugin, rerender, attachFolderSuggest);
+      }
+      if (!divider) renderTypeSettings(card, field, plugin, rerender, attachFolderSuggest);
+    });
   });
 }
 

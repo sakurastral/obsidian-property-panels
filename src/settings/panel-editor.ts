@@ -6,6 +6,7 @@ import { clonePanel, createPanel, moveItem } from "./editor-utils";
 import { renderFieldEditor } from "./field-editor";
 import type { FolderSuggestAttacher } from "./folder-path-suggest";
 import type { IconSuggestAttacher } from "./icon-suggest";
+import { renderLazyDetailsContent, type EditorOpenResolver } from "./lazy-details";
 
 const POSITIONS: PanelPosition[] = [
   "before-properties", "after-properties", "before-content",
@@ -19,7 +20,8 @@ export function renderPanelEditor(
   rerender: () => void,
   attachFolderSuggest: FolderSuggestAttacher,
   attachIconSuggest: IconSuggestAttacher,
-  options: { title: string; description?: string; allowEmpty?: boolean; scope?: string }
+  options: { title: string; description?: string; allowEmpty?: boolean; scope?: string },
+  resolveOpen: EditorOpenResolver
 ): void {
   const section = parent.createDiv({ cls: "property-panels-editor-section" });
   section.createEl("h3", { text: options.title });
@@ -33,52 +35,54 @@ export function renderPanelEditor(
 
   panels.forEach((panel, index) => {
     const details = section.createEl("details", { cls: "property-panels-editor-panel" });
-    details.dataset.propertyPanelsEditorKey = `${options.scope ?? "panels"}:panel:${panel.id}`;
-    details.open = true;
+    const editorKey = `${options.scope ?? "panels"}:panel:${panel.id}`;
+    details.dataset.propertyPanelsEditorKey = editorKey;
     const summary = details.createEl("summary");
     summary.createSpan({ text: panel.name || "Unnamed panel" });
     summary.createSpan({ text: panel.enabled ? panel.position : "disabled", cls: "property-panels-editor-summary-meta" });
-    const body = details.createDiv({ cls: "property-panels-editor-panel-body" });
+    renderLazyDetailsContent(details, resolveOpen(editorKey, true), () => {
+      const body = details.createDiv({ cls: "property-panels-editor-panel-body" });
 
-    const actions = body.createDiv({ cls: "property-panels-editor-actions property-panels-editor-panel-actions" });
-    button(actions, "↑", "Move panel up", index === 0, async () => { moveItem(panels, index, -1); await persist(plugin, rerender); });
-    button(actions, "↓", "Move panel down", index === panels.length - 1, async () => { moveItem(panels, index, 1); await persist(plugin, rerender); });
-    button(actions, "Duplicate", "Duplicate panel", false, async () => { panels.splice(index + 1, 0, clonePanel(panel)); await persist(plugin, rerender); });
-    button(actions, "Delete", "Delete panel", false, async () => { panels.splice(index, 1); await persist(plugin, rerender); }, true);
+      const actions = body.createDiv({ cls: "property-panels-editor-actions property-panels-editor-panel-actions" });
+      button(actions, "↑", "Move panel up", index === 0, async () => { moveItem(panels, index, -1); await persist(plugin, rerender); });
+      button(actions, "↓", "Move panel down", index === panels.length - 1, async () => { moveItem(panels, index, 1); await persist(plugin, rerender); });
+      button(actions, "Duplicate", "Duplicate panel", false, async () => { panels.splice(index + 1, 0, clonePanel(panel)); await persist(plugin, rerender); });
+      button(actions, "Delete", "Delete panel", false, async () => { panels.splice(index, 1); await persist(plugin, rerender); }, true);
 
-    const grid = body.createDiv({ cls: "property-panels-editor-grid" });
-    new Setting(grid).setName("Name").addText((text) => text.setValue(panel.name).onChange(async (value) => { panel.name = value; await plugin.saveSettings(); }));
-    new Setting(grid).setName("Panel ID").setDesc("Rules use this ID to replace an inherited panel.").addText((text) => text.setValue(panel.id).onChange(async (value) => {
-      if (value.trim()) { panel.id = value.trim(); await plugin.saveSettings(); }
-    }));
-    new Setting(grid).setName("Enabled").addToggle((toggle) => toggle.setValue(panel.enabled).onChange(async (value) => { panel.enabled = value; await plugin.saveSettings(); }));
-    new Setting(grid).setName("Show panel title").addToggle((toggle) => toggle.setValue(panel.showTitle).onChange(async (value) => { panel.showTitle = value; await plugin.saveSettings(); }));
-    new Setting(grid)
-      .setName("Show only empty fields")
-      .setDesc("Hide fields that already have a value. The panel is hidden when no empty fields remain.")
-      .addToggle((toggle) => toggle.setValue(panel.showOnlyEmptyFields).onChange(async (value) => {
-        panel.showOnlyEmptyFields = value;
+      const grid = body.createDiv({ cls: "property-panels-editor-grid" });
+      new Setting(grid).setName("Name").addText((text) => text.setValue(panel.name).onChange(async (value) => { panel.name = value; await plugin.saveSettings(); }));
+      new Setting(grid).setName("Panel ID").setDesc("Rules use this ID to replace an inherited panel.").addText((text) => text.setValue(panel.id).onChange(async (value) => {
+        if (value.trim()) { panel.id = value.trim(); await plugin.saveSettings(); }
+      }));
+      new Setting(grid).setName("Enabled").addToggle((toggle) => toggle.setValue(panel.enabled).onChange(async (value) => { panel.enabled = value; await plugin.saveSettings(); }));
+      new Setting(grid).setName("Show panel title").addToggle((toggle) => toggle.setValue(panel.showTitle).onChange(async (value) => { panel.showTitle = value; await plugin.saveSettings(); }));
+      new Setting(grid)
+        .setName("Show only empty fields")
+        .setDesc("Hide fields that already have a value. The panel is hidden when no empty fields remain.")
+        .addToggle((toggle) => toggle.setValue(panel.showOnlyEmptyFields).onChange(async (value) => {
+          panel.showOnlyEmptyFields = value;
+          await plugin.saveSettings();
+        }));
+      new Setting(grid).setName("Position").addDropdown((dropdown) => {
+        POSITIONS.forEach((position) => { dropdown.addOption(position, position); });
+        dropdown.setValue(panel.position).onChange(async (value) => { panel.position = value as PanelPosition; await plugin.saveSettings(); });
+      });
+      new Setting(grid).setName("CSS class").addText((text) => text.setValue(panel.cssClass ?? "").onChange(async (value) => {
+        if (value.trim()) panel.cssClass = value.trim(); else delete panel.cssClass;
         await plugin.saveSettings();
       }));
-    new Setting(grid).setName("Position").addDropdown((dropdown) => {
-      POSITIONS.forEach((position) => { dropdown.addOption(position, position); });
-      dropdown.setValue(panel.position).onChange(async (value) => { panel.position = value as PanelPosition; await plugin.saveSettings(); });
-    });
-    new Setting(grid).setName("CSS class").addText((text) => text.setValue(panel.cssClass ?? "").onChange(async (value) => {
-      if (value.trim()) panel.cssClass = value.trim(); else delete panel.cssClass;
-      await plugin.saveSettings();
-    }));
-    new Setting(grid).setName("Collapsible").addToggle((toggle) => toggle.setValue(panel.collapsible).onChange(async (value) => { panel.collapsible = value; await plugin.saveSettings(); rerender(); }));
-    if (panel.collapsible) new Setting(grid).setName("Collapsed by default").addToggle((toggle) => toggle.setValue(panel.defaultCollapsed).onChange(async (value) => { panel.defaultCollapsed = value; await plugin.saveSettings(); }));
+      new Setting(grid).setName("Collapsible").addToggle((toggle) => toggle.setValue(panel.collapsible).onChange(async (value) => { panel.collapsible = value; await plugin.saveSettings(); rerender(); }));
+      if (panel.collapsible) new Setting(grid).setName("Collapsed by default").addToggle((toggle) => toggle.setValue(panel.defaultCollapsed).onChange(async (value) => { panel.defaultCollapsed = value; await plugin.saveSettings(); }));
 
-    renderLayoutOverrides(body, panel, plugin, rerender, options.scope ?? "panels");
-    body.createEl("h4", { text: "Fields" });
-    new Setting(body).setName("Add field").addButton((add) => add.setButtonText("Add").onClick(async () => {
-      panel.fields.push(createField("property", "text"));
-      await plugin.saveSettings();
-      rerender();
-    }));
-    renderFieldEditor(body, panel.fields, plugin, rerender, attachFolderSuggest, attachIconSuggest, `${options.scope ?? "panels"}:panel:${panel.id}`);
+      renderLayoutOverrides(body, panel, plugin, rerender, options.scope ?? "panels");
+      body.createEl("h4", { text: "Fields" });
+      new Setting(body).setName("Add field").addButton((add) => add.setButtonText("Add").onClick(async () => {
+        panel.fields.push(createField("property", "text"));
+        await plugin.saveSettings();
+        rerender();
+      }));
+      renderFieldEditor(body, panel.fields, plugin, rerender, attachFolderSuggest, attachIconSuggest, `${options.scope ?? "panels"}:panel:${panel.id}`, resolveOpen);
+    });
   });
 }
 

@@ -8,6 +8,7 @@ import { FolderPathSuggest } from "./folder-path-suggest";
 import { IconSuggest, type IconSuggestAttacher } from "./icon-suggest";
 import { DEFAULT_SETTINGS } from "./defaults";
 import { captureSettingsViewState, restoreSettingsViewState } from "./settings-view-state";
+import type { EditorOpenResolver } from "./lazy-details";
 
 type PropertyPanelsSettingKey =
   | "behavior.textSaveDelay"
@@ -23,6 +24,7 @@ type PropertyPanelsSettingKey =
 export class PropertyPanelsSettingTab extends PluginSettingTab {
   private readonly folderSuggests = new Set<FolderPathSuggest>();
   private readonly iconSuggests = new Set<IconSuggest>();
+  private editorOpenState = new Map<string, boolean>();
   constructor(app: App, private readonly plugin: PropertyPanelsPlugin) {
     super(app, plugin);
     this.containerEl.addClass("property-panels-settings");
@@ -100,10 +102,10 @@ export class PropertyPanelsSettingTab extends PluginSettingTab {
           title: "Default panels",
           description: "These panels are the starting configuration for every note.",
           scope: "default"
-        });
+        }, this.resolveEditorOpen);
       }),
       this.customDefinition("Note rules", "Apply panel configurations by folder, tag, or wikilink.", ["inheritance", "folder rule", "tag rule", "wikilink rule"], (container) => {
-        renderRuleEditor(container, this.plugin, rerender, this.attachFolderSuggest, this.attachIconSuggest);
+        renderRuleEditor(container, this.plugin, rerender, this.attachFolderSuggest, this.attachIconSuggest, this.resolveEditorOpen);
       }),
       this.customDefinition("Rule tester", "Test a note path, tags, and wikilinks against the configured rules.", ["match rules", "resolved panels"], (container) => this.renderRuleTester(container)),
       this.customDefinition("Diagnostics", "Inspect and copy privacy-preserving runtime diagnostics.", ["debug", "copy diagnostics"], (container) => this.renderDiagnostics(container)),
@@ -190,6 +192,7 @@ export class PropertyPanelsSettingTab extends PluginSettingTab {
 
   private readonly rerenderPreservingViewState = (): void => {
     const state = captureSettingsViewState(this.containerEl);
+    this.editorOpenState = state.openDetails;
     this.closeSuggests();
     this.update();
     window.requestAnimationFrame(() => {
@@ -197,6 +200,8 @@ export class PropertyPanelsSettingTab extends PluginSettingTab {
       window.requestAnimationFrame(() => restoreSettingsViewState(this.containerEl, state));
     });
   };
+
+  private readonly resolveEditorOpen: EditorOpenResolver = (key, defaultOpen) => this.editorOpenState.get(key) ?? defaultOpen;
 
   hide(): void {
     this.closeSuggests();

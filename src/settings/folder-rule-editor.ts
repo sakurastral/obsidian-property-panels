@@ -5,13 +5,15 @@ import { createPanel, moveItem } from "./editor-utils";
 import { renderPanelEditor } from "./panel-editor";
 import type { FolderSuggestAttacher } from "./folder-path-suggest";
 import type { IconSuggestAttacher } from "./icon-suggest";
+import { renderLazyDetailsContent, type EditorOpenResolver } from "./lazy-details";
 
 export function renderRuleEditor(
   parent: HTMLElement,
   plugin: PropertyPanelsPlugin,
   rerender: () => void,
   attachFolderSuggest: FolderSuggestAttacher,
-  attachIconSuggest: IconSuggestAttacher
+  attachIconSuggest: IconSuggestAttacher,
+  resolveOpen: EditorOpenResolver
 ): void {
   const section = parent.createDiv({ cls: "property-panels-editor-section" });
   section.createEl("h3", { text: "Note rules" });
@@ -25,12 +27,14 @@ export function renderRuleEditor(
 
   plugin.settings.rules.forEach((rule, index) => {
     const details = section.createEl("details", { cls: "property-panels-editor-rule" });
-    details.dataset.propertyPanelsEditorKey = `rule:${rule.id}`;
+    const editorKey = `rule:${rule.id}`;
+    details.dataset.propertyPanelsEditorKey = editorKey;
     const summary = details.createEl("summary");
     summary.createSpan({ text: rule.name || rule.value || "Unnamed rule" });
     summary.createSpan({ text: rule.enabled ? `${rule.inheritance} · ${rule.matchType}: ${rule.value || (rule.matchType === "folder" ? "/" : "unset")}` : "disabled", cls: "property-panels-editor-summary-meta" });
-    const body = details.createDiv({ cls: "property-panels-editor-rule-body" });
-    const actions = body.createDiv({ cls: "property-panels-editor-actions" });
+    renderLazyDetailsContent(details, resolveOpen(editorKey, false), () => {
+      const body = details.createDiv({ cls: "property-panels-editor-rule-body" });
+      const actions = body.createDiv({ cls: "property-panels-editor-actions" });
     button(actions, "↑", index === 0, async () => { moveItem(plugin.settings.rules, index, -1); await persist(plugin, rerender); });
     button(actions, "↓", index === plugin.settings.rules.length - 1, async () => { moveItem(plugin.settings.rules, index, 1); await persist(plugin, rerender); });
     button(actions, "Duplicate", false, async () => {
@@ -45,7 +49,7 @@ export function renderRuleEditor(
     });
     button(actions, "Delete", false, async () => { plugin.settings.rules.splice(index, 1); await persist(plugin, rerender); }, true);
 
-    const grid = body.createDiv({ cls: "property-panels-editor-grid" });
+      const grid = body.createDiv({ cls: "property-panels-editor-grid" });
     new Setting(grid).setName("Name").addText((text) => text.setValue(rule.name).onChange(async (value) => { rule.name = value; await plugin.saveSettings(); }));
     new Setting(grid).setName("Filter by").addDropdown((dropdown) => dropdown
       .addOptions({ folder: "Folder", tag: "Tag", wikilink: "Wikilink" })
@@ -88,17 +92,18 @@ export function renderRuleEditor(
       text.setValue(String(rule.priority)).onChange(async (value) => { const parsed = Number(value); if (Number.isFinite(parsed)) { rule.priority = parsed; await plugin.saveSettings(); } });
     });
 
-    renderRuleLayout(body, rule, plugin, rerender);
-    body.createEl("h4", { text: "Panel overrides" });
-    body.createEl("p", { text: rule.inheritance === "extend" ? "Panels with matching IDs replace inherited panels; new IDs are appended." : "Only the panels listed here are used for this rule." });
-    rule.config.panels ??= [];
-    renderPanelEditor(body, rule.config.panels, plugin, rerender, attachFolderSuggest, attachIconSuggest, { title: "Rule panels", allowEmpty: true, scope: `rule:${rule.id}` });
-    if (rule.config.panels.length === 0) {
-      new Setting(body).setName("Create starter panel").addButton((add) => add.setButtonText("Create").onClick(async () => {
-        rule.config.panels = [createPanel(`${rule.name} panel`)];
-        await persist(plugin, rerender);
-      }));
-    }
+      renderRuleLayout(body, rule, plugin, rerender);
+      body.createEl("h4", { text: "Panel overrides" });
+      body.createEl("p", { text: rule.inheritance === "extend" ? "Panels with matching IDs replace inherited panels; new IDs are appended." : "Only the panels listed here are used for this rule." });
+      rule.config.panels ??= [];
+      renderPanelEditor(body, rule.config.panels, plugin, rerender, attachFolderSuggest, attachIconSuggest, { title: "Rule panels", allowEmpty: true, scope: `rule:${rule.id}` }, resolveOpen);
+      if (rule.config.panels.length === 0) {
+        new Setting(body).setName("Create starter panel").addButton((add) => add.setButtonText("Create").onClick(async () => {
+          rule.config.panels = [createPanel(`${rule.name} panel`)];
+          await persist(plugin, rerender);
+        }));
+      }
+    });
   });
 }
 
