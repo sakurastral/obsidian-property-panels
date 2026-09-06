@@ -6,26 +6,28 @@ import { renderPanelEditor } from "./panel-editor";
 import type { FolderSuggestAttacher } from "./folder-path-suggest";
 import type { IconSuggestAttacher } from "./icon-suggest";
 import { renderLazyDetailsContent, type EditorOpenResolver } from "./lazy-details";
+import { mountLocalEditor, type LocalEditorRenderContext } from "./local-editor-renderer";
 
 export function renderRuleEditor(
   parent: HTMLElement,
   plugin: PropertyPanelsPlugin,
-  rerender: () => void,
   attachFolderSuggest: FolderSuggestAttacher,
   attachIconSuggest: IconSuggestAttacher,
-  resolveOpen: EditorOpenResolver
-): void {
+  inheritedOpen: EditorOpenResolver,
+  beforeRerender: () => void
+): LocalEditorRenderContext {
   const section = parent.createDiv({ cls: "property-panels-editor-section" });
-  section.createEl("h3", { text: "Note rules" });
-  section.createEl("p", { text: "Apply panel configurations by folder, tag, or wikilink. Matching rules are applied by specificity and priority." });
-  new Setting(section).setName("Add rule").addButton((button) => button.setButtonText("Add").setCta().onClick(async () => {
-    plugin.settings.rules.push(createRule());
-    await plugin.saveSettings();
-    rerender();
-  }));
-  if (plugin.settings.rules.length === 0) section.createDiv({ text: "No rules. All notes use the default configuration.", cls: "property-panels-editor-empty" });
+  return mountLocalEditor(section, inheritedOpen, beforeRerender, ({ rerender, resolveOpen }) => {
+    section.createEl("h3", { text: "Note rules" });
+    section.createEl("p", { text: "Apply panel configurations by folder, tag, or wikilink. Matching rules are applied by specificity and priority." });
+    new Setting(section).setName("Add rule").addButton((button) => button.setButtonText("Add").setCta().onClick(async () => {
+      plugin.settings.rules.push(createRule());
+      await plugin.saveSettings();
+      rerender();
+    }));
+    if (plugin.settings.rules.length === 0) section.createDiv({ text: "No rules. All notes use the default configuration.", cls: "property-panels-editor-empty" });
 
-  plugin.settings.rules.forEach((rule, index) => {
+    plugin.settings.rules.forEach((rule, index) => {
     const details = section.createEl("details", { cls: "property-panels-editor-rule" });
     const editorKey = `rule:${rule.id}`;
     details.dataset.propertyPanelsEditorKey = editorKey;
@@ -96,7 +98,16 @@ export function renderRuleEditor(
       body.createEl("h4", { text: "Panel overrides" });
       body.createEl("p", { text: rule.inheritance === "extend" ? "Panels with matching IDs replace inherited panels; new IDs are appended." : "Only the panels listed here are used for this rule." });
       rule.config.panels ??= [];
-      renderPanelEditor(body, rule.config.panels, plugin, rerender, attachFolderSuggest, attachIconSuggest, { title: "Rule panels", allowEmpty: true, scope: `rule:${rule.id}` }, resolveOpen);
+      renderPanelEditor(
+        body,
+        rule.config.panels,
+        plugin,
+        attachFolderSuggest,
+        attachIconSuggest,
+        { title: "Rule panels", allowEmpty: true, scope: `rule:${rule.id}` },
+        resolveOpen,
+        beforeRerender
+      );
       if (rule.config.panels.length === 0) {
         new Setting(body).setName("Create starter panel").addButton((add) => add.setButtonText("Create").onClick(async () => {
           rule.config.panels = [createPanel(`${rule.name} panel`)];
@@ -104,6 +115,7 @@ export function renderRuleEditor(
         }));
       }
     });
+  });
   });
 }
 

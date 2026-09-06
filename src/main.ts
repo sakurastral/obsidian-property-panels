@@ -2,6 +2,7 @@ import { getAllTags, MarkdownView, Notice, Plugin } from "obsidian";
 import { ConfigResolver } from "./config/config-resolver";
 import { OptionService } from "./options/option-service";
 import { PanelMountManager } from "./panels/panel-mount-manager";
+import { RefreshScheduler } from "./panels/refresh-scheduler";
 import { PositionResolver } from "./placement/position-resolver";
 import { PropertyRepository } from "./properties/property-repository";
 import { DEFAULT_SETTINGS } from "./settings/defaults";
@@ -15,6 +16,7 @@ export default class PropertyPanelsPlugin extends Plugin {
   private repository!: PropertyRepository;
   private options!: OptionService;
   private mounts!: PanelMountManager;
+  private refreshScheduler!: RefreshScheduler;
 
   async onload(): Promise<void> {
     this.settings = this.normalizeSettings(await this.loadData());
@@ -32,6 +34,7 @@ export default class PropertyPanelsPlugin extends Plugin {
       () => this.settings.behavior.textSaveDelay,
       () => this.settings.behavior.showInSourceView
     );
+    this.refreshScheduler = new RefreshScheduler(() => this.refreshNow());
     this.addSettingTab(new PropertyPanelsSettingTab(this.app, this));
     this.app.workspace.trigger("parse-style-settings");
     this.addCommand({
@@ -59,13 +62,28 @@ export default class PropertyPanelsPlugin extends Plugin {
     this.app.workspace.onLayoutReady(() => this.refresh());
   }
 
-  onunload(): void { this.mounts.destroy(); }
+  onunload(): void {
+    this.refreshScheduler.cancel();
+    this.mounts.destroy();
+  }
+
+  async persistSettings(): Promise<void> {
+    await this.saveData(this.settings);
+  }
 
   async saveSettings(): Promise<void> {
-    await this.saveData(this.settings);
+    await this.saveSettingsAndApply();
+  }
+
+  applySettings(options: { clearOptions?: boolean } = {}): void {
     this.configResolver.update(this.settings);
-    this.options.clear();
+    if (options.clearOptions) this.options.clear();
     this.refresh();
+  }
+
+  async saveSettingsAndApply(options: { clearOptions?: boolean } = {}): Promise<void> {
+    await this.persistSettings();
+    this.applySettings(options);
   }
 
   normalizeSettings(input: unknown): PluginSettings {
@@ -94,12 +112,14 @@ export default class PropertyPanelsPlugin extends Plugin {
   }
 
   private refresh(): void {
-    window.setTimeout(() => {
-      const views = this.app.workspace.getLeavesOfType("markdown")
-        .map((leaf) => leaf.view)
-        .filter((view): view is MarkdownView => view instanceof MarkdownView);
-      this.mounts.refreshAll(views);
-    });
+    this.refreshScheduler.request();
+  }
+
+  private refreshNow(): void {
+    const views = this.app.workspace.getLeavesOfType("markdown")
+      .map((leaf) => leaf.view)
+      .filter((view): view is MarkdownView => view instanceof MarkdownView);
+    this.mounts.refreshAll(views);
   }
 
   private getRuleContext(path: string): RuleMatchContext {

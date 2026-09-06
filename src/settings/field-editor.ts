@@ -5,6 +5,7 @@ import { cloneField, moveItem, parseOptionalNumber, sourceForType } from "./edit
 import type { FolderSuggestAttacher } from "./folder-path-suggest";
 import type { IconSuggestAttacher } from "./icon-suggest";
 import { renderLazyDetailsContent, type EditorOpenResolver } from "./lazy-details";
+import { mountLocalEditor, type LocalEditorRenderContext } from "./local-editor-renderer";
 
 const FIELD_TYPES: PropertyFieldType[] = ["text", "textarea", "number", "toggle", "select", "multi-select", "date", "datetime", "progress", "rating", "readonly", "link", "divider"];
 const SOURCE_TYPES: OptionSourceConfig["type"][] = ["static", "file-property", "markdown-list", "folder"];
@@ -13,13 +14,14 @@ export function renderFieldEditor(
   parent: HTMLElement,
   fields: PropertyFieldConfig[],
   plugin: PropertyPanelsPlugin,
-  rerender: () => void,
   attachFolderSuggest: FolderSuggestAttacher,
   attachIconSuggest: IconSuggestAttacher,
   scope: string,
-  resolveOpen: EditorOpenResolver
-): void {
+  inheritedOpen: EditorOpenResolver,
+  beforeRerender: () => void
+): LocalEditorRenderContext {
   const list = parent.createDiv({ cls: "property-panels-editor-list property-panels-field-editor-list" });
+  return mountLocalEditor(list, inheritedOpen, beforeRerender, ({ rerender, resolveOpen }) => {
   fields.forEach((field, index) => {
     const divider = field.type === "divider";
     const card = list.createEl("details", { cls: "property-panels-editor-card property-panels-field-editor" });
@@ -41,7 +43,7 @@ export function renderFieldEditor(
       }));
       new Setting(grid).setName("Label").addText((text) => text.setValue(field.label ?? "").setPlaceholder(field.property).onChange(async (value) => {
         if (value.trim()) field.label = value; else delete field.label;
-        await plugin.saveSettings();
+        await plugin.saveSettingsAndApply();
       }));
       }
       new Setting(grid).setName("Type").addDropdown((dropdown) => {
@@ -72,7 +74,7 @@ export function renderFieldEditor(
         new Setting(grid).setName("Label icon").setDesc("Start typing to choose an icon registered in Obsidian.").addText((text) => {
           text.setValue(field.icon ?? "circle").onChange(async (value) => {
             if (value.trim()) field.icon = value.trim(); else delete field.icon;
-            await plugin.saveSettings();
+        await plugin.saveSettingsAndApply();
           });
           attachIconSuggest(text.inputEl, (icon) => {
             field.icon = icon;
@@ -99,7 +101,7 @@ export function renderFieldEditor(
           const parsed = Number(value);
           if (Number.isFinite(parsed)) {
             field.columnSpan = Math.max(1, Math.min(12, Math.round(parsed)));
-            await plugin.saveSettings();
+        await plugin.saveSettingsAndApply();
           }
         });
       });
@@ -109,17 +111,18 @@ export function renderFieldEditor(
         .setValue(field.longText)
         .onChange(async (value) => {
           field.longText = value as PropertyFieldConfig["longText"];
-          await plugin.saveSettings();
+        await plugin.saveSettingsAndApply();
         }));
       }
       if (field.type === "text" || field.type === "textarea") {
       new Setting(grid).setName("Placeholder").addText((text) => text.setValue(field.placeholder ?? "").onChange(async (value) => {
         if (value) field.placeholder = value; else delete field.placeholder;
-        await plugin.saveSettings();
+        await plugin.saveSettingsAndApply();
       }));
       }
       if (!divider) renderTypeSettings(card, field, plugin, rerender, attachFolderSuggest);
     });
+  });
   });
 }
 
@@ -188,7 +191,7 @@ function renderOptionSource(card: HTMLElement, field: PropertyFieldConfig, plugi
     } else if (source.type === "markdown-list") {
       new Setting(advanced).setName("Heading").setDesc("Leave blank to read every list in the file.").addText((text) => text.setValue(source.heading ?? "").onChange(async (value) => {
         if (value.trim()) source.heading = value.trim(); else delete source.heading;
-        await plugin.saveSettings();
+        await plugin.saveSettingsAndApply();
       }));
     } else if (source.type === "folder") {
       new Setting(advanced).setName("Include subfolders").addToggle((toggle) => toggle.setValue(source.recursive).onChange(async (value) => { source.recursive = value; await plugin.saveSettings(); }));
@@ -197,13 +200,13 @@ function renderOptionSource(card: HTMLElement, field: PropertyFieldConfig, plugi
         .addToggle((toggle) => toggle.setValue(source.wikilink).onChange(async (value) => { source.wikilink = value; await plugin.saveSettings(); }));
       new Setting(advanced).setName("Label property").addText((text) => text.setValue(source.labelProperty ?? "").onChange(async (value) => {
         if (value.trim()) source.labelProperty = value.trim(); else delete source.labelProperty;
-        await plugin.saveSettings();
+        await plugin.saveSettingsAndApply();
       }));
       new Setting(advanced).setName("Sort by label").addToggle((toggle) => toggle.setValue(source.sort).onChange(async (value) => { source.sort = value; await plugin.saveSettings(); }));
       new Setting(advanced).setName("Excluded files").setDesc("One full vault path per line.").addTextArea((area) => area.setValue((source.exclude ?? []).join("\n")).onChange(async (value) => {
         const paths = value.split("\n").map((item) => item.trim()).filter(Boolean);
         if (paths.length) source.exclude = paths; else delete source.exclude;
-        await plugin.saveSettings();
+        await plugin.saveSettingsAndApply();
       }));
     }
   }

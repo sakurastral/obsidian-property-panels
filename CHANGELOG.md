@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.3
+
+- Added an opt-in **Single line** multi-select layout in Style Settings, also available through the `property-panels-multiselect-nowrap` note CSS class.
+- Kept chips and search on one row with horizontally scrollable, non-wrapping chips and font-relative spacing.
+- Positioned suggestions below the control and kept status messages outside the scrolling chip strip.
+- Preserved the original layout by default and expanded search to the full row when no chips are selected.
+
+## 1.1.2
+
+- Rebuilt only the affected Rule, Panel, or Field settings editor after structural changes instead of rebuilding the entire settings tab.
+- Separated settings persistence from applying changes to live Markdown panels so persistence-only preferences avoid unnecessary view refreshes.
+- Coalesced bursts of runtime refresh requests into a single scheduled panel refresh.
+
 ## 1.1.1
 
 - Lazy-created collapsed Rule, Panel, and Field settings content to reduce unnecessary initial rendering work.

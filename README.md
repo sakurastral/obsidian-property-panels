@@ -150,6 +150,10 @@ Property Panels works without the [Style Settings](https://github.com/mgmeyers/o
 
 Available controls include panel backgrounds and borders, title and label colors, field-input text and backgrounds, borderless inputs, Select colors, chip colors, Rating and Progress appearance, field value typography, icon styles, and drag-grip styles.
 
+Under **Multi-select styles → Multi-select layout**, choose **Single line** to keep chips and the search field on the same row. Chips scroll horizontally, including values longer than the available width, while suggestions open below the control. An empty selection gives the search field the full row; status messages stay below it. Spacing and search width scale with Obsidian's text size. This mode overrides chip wrapping and truncation; **Wrap (default)** retains the original layout.
+
+Without Style Settings, add `property-panels-multiselect-nowrap` to a note's `cssclasses` property to enable the same layout for that note.
+
 Color presets use official Obsidian CSS variables whenever possible, so the panels follow the active theme. Custom light and dark colors remain available when a theme variable is not suitable.
 
 ## Privacy and data handling

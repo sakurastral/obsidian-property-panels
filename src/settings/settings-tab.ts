@@ -31,7 +31,7 @@ export class PropertyPanelsSettingTab extends PluginSettingTab {
   }
 
   getSettingDefinitions(): SettingDefinitionItem<PropertyPanelsSettingKey>[] {
-    const rerender = this.rerenderPreservingViewState;
+    const beforeEditorRerender = () => this.closeSuggests();
 
     return [
       {
@@ -98,14 +98,14 @@ export class PropertyPanelsSettingTab extends PluginSettingTab {
         ]
       },
       this.customDefinition("Default panels", "Configure the panels and fields used as the starting point for every note.", ["fields", "properties", "position", "icons"], (container) => {
-        renderPanelEditor(container, this.plugin.settings.defaultConfig.panels, this.plugin, rerender, this.attachFolderSuggest, this.attachIconSuggest, {
+        renderPanelEditor(container, this.plugin.settings.defaultConfig.panels, this.plugin, this.attachFolderSuggest, this.attachIconSuggest, {
           title: "Default panels",
           description: "These panels are the starting configuration for every note.",
           scope: "default"
-        }, this.resolveEditorOpen);
+        }, this.resolveEditorOpen, beforeEditorRerender);
       }),
       this.customDefinition("Note rules", "Apply panel configurations by folder, tag, or wikilink.", ["inheritance", "folder rule", "tag rule", "wikilink rule"], (container) => {
-        renderRuleEditor(container, this.plugin, rerender, this.attachFolderSuggest, this.attachIconSuggest, this.resolveEditorOpen);
+        renderRuleEditor(container, this.plugin, this.attachFolderSuggest, this.attachIconSuggest, this.resolveEditorOpen, beforeEditorRerender);
       }),
       this.customDefinition("Rule tester", "Test a note path, tags, and wikilinks against the configured rules.", ["match rules", "resolved panels"], (container) => this.renderRuleTester(container)),
       this.customDefinition("Diagnostics", "Inspect and copy privacy-preserving runtime diagnostics.", ["debug", "copy diagnostics"], (container) => this.renderDiagnostics(container)),
@@ -173,7 +173,8 @@ export class PropertyPanelsSettingTab extends PluginSettingTab {
         break;
       default: return;
     }
-    await this.plugin.saveSettings();
+    if (key === "behavior.deleteEmptyValues" || key === "behavior.debugLogging") await this.plugin.persistSettings();
+    else await this.plugin.saveSettingsAndApply();
   }
 
   private customDefinition(name: string, desc: string, aliases: string[], render: (container: HTMLElement) => void): SettingDefinitionRender {
@@ -273,7 +274,7 @@ export class PropertyPanelsSettingTab extends PluginSettingTab {
         button.setButtonText("Restore defaults").onClick(() => {
           new RestoreDefaultsModal(this.app, async () => {
             this.plugin.settings = structuredClone(DEFAULT_SETTINGS);
-            await this.plugin.saveSettings();
+            await this.plugin.saveSettingsAndApply({ clearOptions: true });
             this.rerenderPreservingViewState();
           }).open();
         });
@@ -285,7 +286,7 @@ export class PropertyPanelsSettingTab extends PluginSettingTab {
       try {
         const parsed: unknown = JSON.parse(editor.value);
         this.plugin.settings = this.plugin.normalizeSettings(parsed);
-        await this.plugin.saveSettings();
+        await this.plugin.saveSettingsAndApply({ clearOptions: true });
         this.rerenderPreservingViewState();
         new Notice("Property panels settings saved.");
       } catch (error) {

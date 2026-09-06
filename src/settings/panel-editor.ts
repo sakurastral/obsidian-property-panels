@@ -7,6 +7,7 @@ import { renderFieldEditor } from "./field-editor";
 import type { FolderSuggestAttacher } from "./folder-path-suggest";
 import type { IconSuggestAttacher } from "./icon-suggest";
 import { renderLazyDetailsContent, type EditorOpenResolver } from "./lazy-details";
+import { mountLocalEditor, type LocalEditorRenderContext } from "./local-editor-renderer";
 
 const POSITIONS: PanelPosition[] = [
   "before-properties", "after-properties", "before-content",
@@ -17,23 +18,24 @@ export function renderPanelEditor(
   parent: HTMLElement,
   panels: PanelConfig[],
   plugin: PropertyPanelsPlugin,
-  rerender: () => void,
   attachFolderSuggest: FolderSuggestAttacher,
   attachIconSuggest: IconSuggestAttacher,
   options: { title: string; description?: string; allowEmpty?: boolean; scope?: string },
-  resolveOpen: EditorOpenResolver
-): void {
+  inheritedOpen: EditorOpenResolver,
+  beforeRerender: () => void
+): LocalEditorRenderContext {
   const section = parent.createDiv({ cls: "property-panels-editor-section" });
-  section.createEl("h3", { text: options.title });
-  if (options.description) section.createEl("p", { text: options.description });
-  new Setting(section).setName("Add panel").addButton((button) => button.setButtonText("Add").setCta().onClick(async () => {
-    panels.push(createPanel());
-    await plugin.saveSettings();
-    rerender();
-  }));
-  if (panels.length === 0) section.createDiv({ text: options.allowEmpty ? "No panel overrides. The inherited panels remain unchanged." : "No panels configured.", cls: "property-panels-editor-empty" });
+  return mountLocalEditor(section, inheritedOpen, beforeRerender, ({ rerender, resolveOpen }) => {
+    section.createEl("h3", { text: options.title });
+    if (options.description) section.createEl("p", { text: options.description });
+    new Setting(section).setName("Add panel").addButton((button) => button.setButtonText("Add").setCta().onClick(async () => {
+      panels.push(createPanel());
+      await plugin.saveSettings();
+      rerender();
+    }));
+    if (panels.length === 0) section.createDiv({ text: options.allowEmpty ? "No panel overrides. The inherited panels remain unchanged." : "No panels configured.", cls: "property-panels-editor-empty" });
 
-  panels.forEach((panel, index) => {
+    panels.forEach((panel, index) => {
     const details = section.createEl("details", { cls: "property-panels-editor-panel" });
     const editorKey = `${options.scope ?? "panels"}:panel:${panel.id}`;
     details.dataset.propertyPanelsEditorKey = editorKey;
@@ -76,13 +78,24 @@ export function renderPanelEditor(
 
       renderLayoutOverrides(body, panel, plugin, rerender, options.scope ?? "panels");
       body.createEl("h4", { text: "Fields" });
+      let rerenderFields = (): void => undefined;
       new Setting(body).setName("Add field").addButton((add) => add.setButtonText("Add").onClick(async () => {
         panel.fields.push(createField("property", "text"));
         await plugin.saveSettings();
-        rerender();
+        rerenderFields();
       }));
-      renderFieldEditor(body, panel.fields, plugin, rerender, attachFolderSuggest, attachIconSuggest, `${options.scope ?? "panels"}:panel:${panel.id}`, resolveOpen);
+      rerenderFields = renderFieldEditor(
+        body,
+        panel.fields,
+        plugin,
+        attachFolderSuggest,
+        attachIconSuggest,
+        `${options.scope ?? "panels"}:panel:${panel.id}`,
+        resolveOpen,
+        beforeRerender
+      ).rerender;
     });
+  });
   });
 }
 
