@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.2.0
+
+- Kept single-line multi-select search mounted after adding the first value and dismissed suggestions on outside pointer events even when focus does not move.
+- Placed configuration navigation buttons and subpage Back buttons on separate left-aligned rows.
+
+- Rendered Default panels, Note rules, and Panel display order as separate native settings rows.
+- Removed Rule tester, Diagnostics, and Advanced JSON editor from the settings page.
+
+- Added plugin-wide field defaults with per-field inheritance for multi-select layout, single-line entry controls, long values, and input borders.
+- Moved multi-select layout and input-border behavior out of Style Settings; retained theme appearance controls and migrated the former choices on first upgrade.
+- Added a horizontally scrollable long-value mode without overriding individual chip text preferences.
+- Added an optional plus button that opens full-width multi-select search below the chips.
+- Added Image fields for Vault images, contain/cover fit, and fixed or group-filling height.
+- Added H1–H6 Title fields backed by a property or the note filename, including validated file renaming.
+- Added nested horizontal/vertical groups with proportions, fixed widths, spacing, equal height, and narrow-container stacking. Existing flat grids remain supported.
+- Replaced the main settings editors with summary lists, navigable editor pages, and isolated Done/Cancel draft dialogs.
+- Added a display-order page that mixes Default and Rule panels within each placement, with drag and keyboard-accessible arrow controls.
+- Applied display order after rule resolution and reordered existing mounted containers without repeated DOM movement.
+
 ## 1.1.3
 
 - Added an opt-in **Single line** multi-select layout in Style Settings, also available through the `property-panels-multiselect-nowrap` note CSS class.

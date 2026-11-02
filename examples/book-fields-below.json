@@ -1,0 +1,240 @@
+{
+  "schemaVersion": 2,
+  "fieldDefaults": {
+    "multiSelectLayout": "wrap",
+    "multiSelectEntry": "button",
+    "longText": "wrap",
+    "inputStyle": "theme"
+  },
+  "panelOrder": {
+    "after-properties": [
+      "book"
+    ]
+  },
+  "defaultConfig": {
+    "layout": {
+      "columns": 1,
+      "density": "normal",
+      "labelPosition": "top",
+      "fieldGap": 12,
+      "panelGap": 12
+    },
+    "panels": [
+      {
+        "id": "book",
+        "name": "Book",
+        "enabled": true,
+        "position": "after-properties",
+        "fields": [
+          {
+            "id": "banner",
+            "property": "banner",
+            "type": "image",
+            "label": "Banner",
+            "labelDisplay": "hidden",
+            "editable": true,
+            "visible": true,
+            "showWhenEmpty": true,
+            "longText": "inherit",
+            "columnSpan": 1,
+            "image": {
+              "fit": "cover",
+              "height": 0
+            }
+          },
+          {
+            "id": "author",
+            "property": "author",
+            "type": "text",
+            "label": "Author",
+            "labelDisplay": "visible",
+            "editable": true,
+            "visible": true,
+            "showWhenEmpty": true,
+            "longText": "inherit",
+            "columnSpan": 1
+          },
+          {
+            "id": "publisher",
+            "property": "publisher",
+            "type": "text",
+            "label": "Publisher",
+            "labelDisplay": "visible",
+            "editable": true,
+            "visible": true,
+            "showWhenEmpty": true,
+            "longText": "inherit",
+            "columnSpan": 1
+          },
+          {
+            "id": "published",
+            "property": "published",
+            "type": "date",
+            "label": "Published",
+            "labelDisplay": "visible",
+            "editable": true,
+            "visible": true,
+            "showWhenEmpty": true,
+            "longText": "inherit",
+            "columnSpan": 1
+          },
+          {
+            "id": "categories",
+            "property": "categories",
+            "type": "multi-select",
+            "label": "Categories",
+            "labelDisplay": "visible",
+            "editable": true,
+            "visible": true,
+            "showWhenEmpty": true,
+            "longText": "inherit",
+            "columnSpan": 1,
+            "multiSelectLayout": "single-line",
+            "multiSelectEntry": "button",
+            "allowCustom": true,
+            "optionSource": {
+              "type": "static",
+              "options": []
+            }
+          },
+          {
+            "id": "description",
+            "property": "description",
+            "type": "textarea",
+            "label": "Description",
+            "labelDisplay": "visible",
+            "editable": true,
+            "visible": true,
+            "showWhenEmpty": true,
+            "longText": "inherit",
+            "columnSpan": 1
+          },
+          {
+            "id": "isbn",
+            "property": "isbn",
+            "type": "text",
+            "label": "Isbn",
+            "labelDisplay": "visible",
+            "editable": true,
+            "visible": true,
+            "showWhenEmpty": true,
+            "longText": "inherit",
+            "columnSpan": 1
+          },
+          {
+            "id": "status",
+            "property": "status",
+            "type": "select",
+            "label": "Status",
+            "labelDisplay": "visible",
+            "editable": true,
+            "visible": true,
+            "showWhenEmpty": true,
+            "longText": "inherit",
+            "columnSpan": 1,
+            "optionSource": {
+              "type": "static",
+              "options": [
+                {
+                  "value": "Reading",
+                  "label": "Reading"
+                },
+                {
+                  "value": "Finished",
+                  "label": "Finished"
+                }
+              ]
+            }
+          }
+        ],
+        "content": [
+          {
+            "kind": "group",
+            "id": "cover-and-info",
+            "name": "Cover And Info",
+            "direction": "horizontal",
+            "gap": 12,
+            "align": "stretch",
+            "stackOnNarrow": true,
+            "weights": [
+              2,
+              3
+            ],
+            "children": [
+              {
+                "kind": "field",
+                "fieldId": "banner"
+              },
+              {
+                "kind": "group",
+                "id": "book-info",
+                "name": "Book Info",
+                "direction": "vertical",
+                "gap": 12,
+                "align": "stretch",
+                "stackOnNarrow": true,
+                "weights": [],
+                "children": [
+                  {
+                    "kind": "field",
+                    "fieldId": "author"
+                  },
+                  {
+                    "kind": "field",
+                    "fieldId": "publisher"
+                  },
+                  {
+                    "kind": "field",
+                    "fieldId": "published"
+                  },
+                  {
+                    "kind": "field",
+                    "fieldId": "categories"
+                  },
+                  {
+                    "kind": "field",
+                    "fieldId": "description"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "bottom-fields",
+            "name": "Bottom Fields",
+            "direction": "horizontal",
+            "gap": 12,
+            "align": "stretch",
+            "stackOnNarrow": true,
+            "weights": [
+              2,
+              3
+            ],
+            "children": [
+              {
+                "kind": "field",
+                "fieldId": "isbn"
+              },
+              {
+                "kind": "field",
+                "fieldId": "status"
+              }
+            ]
+          }
+        ],
+        "showTitle": false,
+        "showOnlyEmptyFields": false,
+        "collapsible": false,
+        "defaultCollapsed": false
+      }
+    ]
+  },
+  "rules": [],
+  "behavior": {
+    "textSaveDelay": 500,
+    "deleteEmptyValues": false,
+    "showInSourceView": false,
+    "debugLogging": false
+  }
+}

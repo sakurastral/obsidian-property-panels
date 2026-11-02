@@ -1,7 +1,10 @@
+import { panelContent, groupColumns } from "../layout/content-tree";
+import { effectiveField } from "./field-display";
+import { DisplayControl } from "./display-control";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, CSSProperties, DragEvent, KeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from "react";
-import { Keymap, Menu, setIcon, type TFile } from "obsidian";
-import type { LayoutConfig, OptionItem, PanelConfig, PropertyFieldConfig, PropertyValue } from "../types";
+import { Keymap, Menu, Notice, setIcon, type TFile } from "obsidian";
+import type { ContentNode, FieldDefaults, LayoutConfig, OptionItem, PanelConfig, PropertyFieldConfig, PropertyValue } from "../types";
 import type { PropertyRepository } from "../properties/property-repository";
 import type { OptionService } from "../options/option-service";
 import { optionSourceKey } from "../options/option-dependency";
@@ -13,19 +16,21 @@ import { syncLabelColumnWidth } from "./label-column-width";
 import { panelHeaderState } from "./panel-header";
 import { editSelectedValue, moveSelectedValue } from "./selected-values";
 import { optionDisplayText, parseDisplayLink } from "./wiki-link";
+import { listenForOutsidePointer } from "./outside-pointer";
 
 interface Props {
   file: TFile; panel: PanelConfig; layout: LayoutConfig;
-  repository: PropertyRepository; options: OptionService; saveDelay: number;
+  repository: PropertyRepository; options: OptionService; saveDelay: number; fieldDefaults?: FieldDefaults;
 }
 
-export function PropertyPanel({ file, panel, layout, repository, options, saveDelay }: Props) {
+export function PropertyPanel({ file, panel, layout, repository, options, saveDelay, fieldDefaults }: Props) {
   const [revision, setRevision] = useState(0);
   const [collapsed, setCollapsed] = useState(panel.defaultCollapsed);
   const panelRef = useRef<HTMLElement | null>(null);
   useEffect(() => repository.subscribe(file, () => setRevision((value) => value + 1)), [file, repository]);
   const effective = { ...layout, ...panel.layout };
-  const renderedFields = fieldsToRender(panel.fields, panel.showOnlyEmptyFields, (field) => repository.read(file, field.property));
+  const readValue = (field: PropertyFieldConfig) => field.type === "title" && field.title?.source === "filename" ? file.basename : repository.read(file, field.property);
+  const renderedFields = fieldsToRender(panel.fields, panel.showOnlyEmptyFields, readValue).filter(field => shouldRenderField(field.type, field.showWhenEmpty, readValue(field)));
   const labelSignature = renderedFields
     .map((field) => `${field.id}:${field.labelDisplay}:${field.icon ?? ""}:${field.label ?? field.property}`)
     .join("|");
@@ -63,13 +68,27 @@ export function PropertyPanel({ file, panel, layout, repository, options, saveDe
       )}
       {!collapsed && (
         <div className={`property-panels-grid property-panels-label-${effective.labelPosition}`}>
-          {renderedFields.map((field) => (
-            <Field key={field.id} field={field} columnCount={effective.columns} file={file} repository={repository} options={options} saveDelay={saveDelay} revision={revision} />
-          ))}
+          <PanelContent nodes={panelContent(panel)} fields={renderedFields.map(field => effectiveField(field, fieldDefaults))} file={file} repository={repository} options={options} saveDelay={saveDelay} revision={revision} columnCount={effective.columns} />
         </div>
       )}
     </section>
   );
+}
+
+function PanelContent({ nodes, fields, ...props }: Omit<FieldProps, "field"> & { nodes: ContentNode[]; fields: PropertyFieldConfig[] }): ReactNode {
+  return nodes.map(node => {
+    if (node.kind === "field") {
+      const field = fields.find(item => item.id === node.fieldId);
+      return field ? <Field key={field.id} field={field} {...props} /> : null;
+    }
+    const visible = new Set(fields.map(field => field.id));
+    const containsField = (items: ContentNode[]): boolean => items.some(item => item.kind === "field" ? visible.has(item.fieldId) : containsField(item.children));
+    if (!containsField(node.children)) return null;
+    const groupStyle = { "--property-panels-group-columns": groupColumns(node), gap: `${node.gap}px`, alignItems: node.align === "stretch" ? "stretch" : "start" } as CSSProperties;
+    return <div key={node.id} className={`property-panels-group property-panels-group-${node.direction}${node.stackOnNarrow ? " property-panels-group-stack" : ""}`} style={groupStyle}>
+      <PanelContent nodes={node.children} fields={fields} {...props} columnCount={1} />
+    </div>;
+  });
 }
 
 interface FieldProps {
@@ -86,13 +105,13 @@ function Field({ field, file, repository, options, saveDelay, revision, columnCo
     return <div className="property-panels-field property-panels-field-divider" style={style} role="separator"><hr /></div>;
   }
   const label = field.label || field.property;
-  const value = repository.read(file, field.property);
+  const value = field.type === "title" && field.title?.source === "filename" ? file.basename : repository.read(file, field.property);
   if (!shouldRenderField(field.type, field.showWhenEmpty, value)) return null;
   const showIcon = field.labelDisplay === "icon-label" || field.labelDisplay === "icon-only";
   const showText = field.labelDisplay === "visible" || field.labelDisplay === "icon-label" || field.labelDisplay === "hidden";
   const labelClass = field.labelDisplay === "hidden" ? "property-panels-visually-hidden" : "";
   return (
-    <div className={`property-panels-field property-panels-field-${field.type} property-panels-long-${field.longText}`} style={style}>
+    <div className={`property-panels-field property-panels-field-${field.type} property-panels-long-${field.longText} property-panels-field-input-${field.inputStyle ?? "theme"}${field.labelDisplay === "hidden" ? " property-panels-label-is-hidden" : ""}`} style={style}>
       <label htmlFor={id} className={labelClass} title={label} aria-label={field.labelDisplay === "icon-only" ? label : undefined}>
         {showIcon && <ObsidianIcon name={field.icon ?? "circle"} className="property-panels-label-icon" />}
         {showText && <span className="property-panels-label-text">{label}</span>}
@@ -106,7 +125,8 @@ interface ControlProps extends Omit<FieldProps, "columnCount"> { id: string; val
 
 function FieldControl(props: ControlProps) {
   const { field, value, repository, file, id } = props;
-  const write = useCallback((next: PropertyValue) => void repository.write(file, field.property, next), [repository, file, field.property]);
+  const write = useCallback((next: PropertyValue) => void repository.write(file, field.property, next).catch((error: unknown) => new Notice(error instanceof Error ? error.message : "Unable to save property.")), [repository, file, field.property]);
+  if (field.type === "image" || field.type === "title") return <DisplayControl {...props} write={write} />;
   if (field.type === "readonly") return <ReadonlyControl id={id} value={value} file={file} options={props.options} />;
   if (field.type === "link") return <LinkControl id={id} value={value} file={file} options={props.options} write={write} />;
   if (field.type === "toggle") return <input id={id} type="checkbox" checked={Boolean(value)} disabled={!field.editable} onChange={(event) => write(event.target.checked)} />;
@@ -297,7 +317,7 @@ function OptionControl({ id, value, field, file, options, write }: ControlProps 
   return <MultiSelect id={id} field={field} file={file} options={options} items={combined} selected={selected} status={status} error={error} write={write} />;
 }
 
-function MultiSelect({ id, field, file, options, items, selected, status, error, write }: {
+export function MultiSelect({ id, field, file, options, items, selected, status, error, write }: {
   id: string;
   field: PropertyFieldConfig;
   file: TFile;
@@ -308,16 +328,31 @@ function MultiSelect({ id, field, file, options, items, selected, status, error,
   error: string;
   write: (value: PropertyValue) => void;
 }) {
+  const [entryExpanded, setEntryExpanded] = useState(false);
+  const entryButton = field.multiSelectLayout === "single-line" && field.multiSelectEntry === "button";
+  const showSearch = !entryButton || selected.length === 0 || entryExpanded;
+  useEffect(() => { if (entryExpanded) input.current?.focus(); }, [entryExpanded]);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [open, setOpen] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | undefined>();
   const [editValue, setEditValue] = useState("");
   const input = useRef<HTMLInputElement | null>(null);
+  const container = useRef<HTMLDivElement | null>(null);
   const editInput = useRef<HTMLInputElement | null>(null);
   const dragIndex = useRef<number | undefined>(undefined);
   const cancelEdit = useRef(false);
   const listId = `${id}-options`;
+  const dismiss = useCallback(() => {
+    setEntryExpanded(false);
+    setOpen(false);
+    setQuery("");
+    setActiveIndex(0);
+  }, []);
+  useEffect(() => {
+    if ((!open && !entryExpanded) || !container.current) return;
+    return listenForOutsidePointer(container.current, dismiss);
+  }, [open, entryExpanded, dismiss]);
   const filtered = fuzzyFilter(items.filter((item) => !selected.includes(item.value)), query, optionLabel);
   const customValue = query.trim();
   const available = appendCustomOption(filtered, customValue, selected, Boolean(field.allowCustom), (value) => ({
@@ -329,6 +364,8 @@ function MultiSelect({ id, field, file, options, items, selected, status, error,
     if (editingIndex !== undefined) editInput.current?.select();
   }, [editingIndex]);
   const add = (item: string) => {
+    // Keep the initial search mounted when the first persisted value creates chips.
+    if (entryButton) setEntryExpanded(true);
     if (item && !selected.includes(item)) write([...selected, item]);
     setQuery("");
     setActiveIndex(0);
@@ -384,6 +421,7 @@ function MultiSelect({ id, field, file, options, items, selected, status, error,
     if (from !== undefined) move(from, index);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
     const result = multiSelectKeyboardResult(event.key, activeIndex, available.length);
     if (result.type === "none") return;
     event.preventDefault();
@@ -398,9 +436,12 @@ function MultiSelect({ id, field, file, options, items, selected, status, error,
       setQuery("");
       setActiveIndex(0);
       setOpen(false);
+      setEntryExpanded(false);
     }
   };
-  return <div id={id} className="property-panels-multiselect">
+  return <div ref={container} id={id} className={`property-panels-multiselect${field.multiSelectLayout === "single-line" ? " is-single-line" : ""}${entryButton ? " has-entry-button" : ""}`} onBlur={(event) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) dismiss();
+  }}>
     <div className="property-panels-chips">{selected.map((item, index) => (
       <span className="property-panels-chip" key={`${item}:${index}`}
         onContextMenu={(event) => showItemMenu(event, index, item)}
@@ -433,16 +474,17 @@ function MultiSelect({ id, field, file, options, items, selected, status, error,
         </button>
       </span>
     ))}</div>
-    <input ref={input} type="search" value={query} disabled={!field.editable || status === "loading"} placeholder={status === "loading" ? "Loading…" : field.placeholder ?? "Search or add…"}
-      role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={listId}
+    {entryButton && selected.length > 0 && field.editable && <button type="button" className="property-panels-add-value" aria-label="Add value" aria-expanded={entryExpanded} aria-controls={`${id}-search`} onClick={() => { setEntryExpanded(value => !value); setOpen(false); setQuery(""); }}><ObsidianIcon name="plus" /></button>}
+    {showSearch && <input id={`${id}-search`} ref={input} type="search" value={query} disabled={!field.editable || status === "loading"} placeholder={status === "loading" ? "Loading…" : field.placeholder ?? "Search or add…"}
+      aria-label={field.label || field.property} role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={listId}
       aria-activedescendant={open && available[activeIndex] ? `${listId}-${activeIndex}` : undefined}
       onFocus={() => setOpen(true)}
-      onBlur={() => setOpen(false)}
+
       onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }}
-      onKeyDown={onKeyDown} />
+      onKeyDown={onKeyDown} />}
     {status === "error" && <div className="property-panels-option-status mod-error" role="alert">{error}</div>}
     {status === "ready" && items.length === 0 && selected.length === 0 && <div className="property-panels-option-status">No options available.</div>}
-    {open && status === "ready" && <div id={listId} className="property-panels-options" role="listbox">
+    {showSearch && open && status === "ready" && <div id={listId} className="property-panels-options" role="listbox">
       {available.map((item, index) => <div id={`${listId}-${index}`} role="option" aria-selected={activeIndex === index}
         className={activeIndex === index ? "is-active" : ""} key={`${item.value}:${index}`}
         onMouseEnter={() => setActiveIndex(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => add(item.value)}>{optionLabel(item)}</div>)}

@@ -48,11 +48,9 @@ describe("Style Settings definition", () => {
     expect(values).toContain("var(--property-panels-field-value-size-custom)");
   });
 
-  it("offers a borderless field-input style", () => {
-    const inputStyle = definition.settings.find((setting) => setting.id === "property-panels-field-input-style");
-    const values = (inputStyle?.options ?? []).map((option) => typeof option === "string" ? option : option.value);
-    expect(inputStyle?.default).toBe("property-panels-input-theme");
-    expect(values).toContain("property-panels-input-borderless");
+  it("keeps behavioral controls in plugin settings rather than Style Settings", () => {
+    expect(definition.settings.find(setting => setting.id === "property-panels-field-input-style")).toBeUndefined();
+    expect(definition.settings.find(setting => setting.id === "property-panels-multiselect-layout")).toBeUndefined();
   });
 
   it("offers theme-aware field input text and background colors", () => {
@@ -106,7 +104,7 @@ describe("Style Settings definition", () => {
   it("keeps inline labels untruncated and preserves configured borderless backgrounds", () => {
     expect(css).toContain(".property-panels-label-inline .property-panels-field label {");
     expect(css).toMatch(/\.property-panels-label-inline \.property-panels-field label \{[\s\S]*?overflow: visible;[\s\S]*?text-overflow: clip;/);
-    const borderless = css.match(/\.property-panels-input-borderless \.property-panels-field :is\([^)]+\) \{([\s\S]*?)\}/)?.[1] ?? "";
+    const borderless = css.match(/\.property-panels-field\.property-panels-field-input-borderless :is\([^)]+\) \{([\s\S]*?)\}/)?.[1] ?? "";
     expect(borderless).not.toMatch(/background(?:-color)?:/);
   });
 

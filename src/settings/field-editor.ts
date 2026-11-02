@@ -1,5 +1,6 @@
 import { Setting } from "obsidian";
 import type PropertyPanelsPlugin from "../main";
+export type EditorPersistence = Pick<PropertyPanelsPlugin, "saveSettings" | "saveSettingsAndApply">;
 import type { OptionItem, OptionSourceConfig, PropertyFieldConfig, PropertyFieldType } from "../types";
 import { cloneField, moveItem, parseOptionalNumber, sourceForType } from "./editor-utils";
 import type { FolderSuggestAttacher } from "./folder-path-suggest";
@@ -7,13 +8,13 @@ import type { IconSuggestAttacher } from "./icon-suggest";
 import { renderLazyDetailsContent, type EditorOpenResolver } from "./lazy-details";
 import { mountLocalEditor, type LocalEditorRenderContext } from "./local-editor-renderer";
 
-const FIELD_TYPES: PropertyFieldType[] = ["text", "textarea", "number", "toggle", "select", "multi-select", "date", "datetime", "progress", "rating", "readonly", "link", "divider"];
+const FIELD_TYPES: PropertyFieldType[] = ["text", "textarea", "number", "toggle", "select", "multi-select", "date", "datetime", "progress", "rating", "readonly", "link", "divider", "image", "title"];
 const SOURCE_TYPES: OptionSourceConfig["type"][] = ["static", "file-property", "markdown-list", "folder"];
 
 export function renderFieldEditor(
   parent: HTMLElement,
   fields: PropertyFieldConfig[],
-  plugin: PropertyPanelsPlugin,
+  plugin: EditorPersistence,
   attachFolderSuggest: FolderSuggestAttacher,
   attachIconSuggest: IconSuggestAttacher,
   scope: string,
@@ -36,8 +37,17 @@ export function renderFieldEditor(
     actionButton(actions, "Delete", "Delete field", false, async () => { fields.splice(index, 1); await persist(plugin, rerender); }, true);
 
     renderLazyDetailsContent(card, resolveOpen(editorKey, true), () => {
+      renderFieldForm(card, field, plugin, rerender, attachFolderSuggest, attachIconSuggest);
+
+    });
+  });
+  });
+}
+
+export function renderFieldForm(card: HTMLElement, field: PropertyFieldConfig, plugin: EditorPersistence, rerender: () => void, attachFolderSuggest: FolderSuggestAttacher, attachIconSuggest: IconSuggestAttacher): void {
+  const divider = field.type === "divider";
       const grid = card.createDiv({ cls: "property-panels-editor-grid" });
-      if (!divider) {
+      if (!divider && !(field.type === "title" && field.title?.source === "filename")) {
       new Setting(grid).setName("Property").addText((text) => text.setValue(field.property).setPlaceholder("Description").onChange(async (value) => {
         field.property = value.trim(); await plugin.saveSettings();
       }));
@@ -107,7 +117,7 @@ export function renderFieldEditor(
       });
       if (!divider) {
       new Setting(grid).setName("Long value display").addDropdown((dropdown) => dropdown
-        .addOptions({ wrap: "Wrap long words", truncate: "Truncate with ellipsis" })
+        .addOptions({ inherit: "Inherit default", wrap: "Wrap long words", truncate: "Truncate with ellipsis", scroll: "Single line, scroll" })
         .setValue(field.longText)
         .onChange(async (value) => {
           field.longText = value as PropertyFieldConfig["longText"];
@@ -120,13 +130,25 @@ export function renderFieldEditor(
         await plugin.saveSettingsAndApply();
       }));
       }
+      if (!divider) new Setting(grid).setName("Input style").addDropdown(dropdown => dropdown.addOptions({ inherit: "Inherit default", theme: "Theme", borderless: "Borderless" }).setValue(field.inputStyle ?? "inherit").onChange(async value => { field.inputStyle = value as PropertyFieldConfig["inputStyle"] & string; await plugin.saveSettings(); }));
+      if (field.type === "multi-select") {
+        new Setting(grid).setName("Multi-select layout").addDropdown(dropdown => dropdown.addOptions({ inherit: "Inherit default", wrap: "Multiple lines", "single-line": "Single line" }).setValue(field.multiSelectLayout ?? "inherit").onChange(async value => { field.multiSelectLayout = value as "inherit" | "wrap" | "single-line"; await persist(plugin, rerender); }));
+        new Setting(grid).setName("Single-line add control").addDropdown(dropdown => dropdown.addOptions({ inherit: "Inherit default", search: "Always show search", button: "Expand with plus button" }).setValue(field.multiSelectEntry ?? "inherit").onChange(async value => { field.multiSelectEntry = value as "inherit" | "search" | "button"; await plugin.saveSettings(); }));
+      }
+      if (field.type === "image") {
+        field.image ??= { fit: "contain", height: 240 };
+        new Setting(grid).setName("Image fit").addDropdown(dropdown => dropdown.addOptions({ contain: "Contain", cover: "Cover" }).setValue(field.image!.fit).onChange(async value => { field.image!.fit = value as "contain" | "cover"; await plugin.saveSettings(); }));
+        numberSetting(grid, "Image height (0 follows group height)", field.image.height, async value => { field.image!.height = Math.max(0, Math.min(1200, value ?? 240)); await plugin.saveSettings(); });
+      }
+      if (field.type === "title") {
+        field.title ??= { source: "property", level: 1 };
+        new Setting(grid).setName("Title source").addDropdown(dropdown => dropdown.addOptions({ property: "Property", filename: "File name (renames note)" }).setValue(field.title!.source).onChange(async value => { field.title!.source = value as "property" | "filename"; await persist(plugin, rerender); }));
+        new Setting(grid).setName("Heading size").addDropdown(dropdown => dropdown.addOptions({ "1": "H1", "2": "H2", "3": "H3", "4": "H4", "5": "H5", "6": "H6" }).setValue(String(field.title!.level)).onChange(async value => { field.title!.level = Number(value); await plugin.saveSettings(); }));
+      }
       if (!divider) renderTypeSettings(card, field, plugin, rerender, attachFolderSuggest);
-    });
-  });
-  });
 }
 
-function renderTypeSettings(card: HTMLElement, field: PropertyFieldConfig, plugin: PropertyPanelsPlugin, rerender: () => void, attachFolderSuggest: FolderSuggestAttacher): void {
+function renderTypeSettings(card: HTMLElement, field: PropertyFieldConfig, plugin: EditorPersistence, rerender: () => void, attachFolderSuggest: FolderSuggestAttacher): void {
   if (field.type === "number") {
     field.number ??= {};
     const advanced = card.createDiv({ cls: "property-panels-editor-subsection" });
@@ -157,7 +179,7 @@ function renderTypeSettings(card: HTMLElement, field: PropertyFieldConfig, plugi
   if (field.type === "select" || field.type === "multi-select") renderOptionSource(card, field, plugin, rerender, attachFolderSuggest);
 }
 
-function renderOptionSource(card: HTMLElement, field: PropertyFieldConfig, plugin: PropertyPanelsPlugin, rerender: () => void, attachFolderSuggest: FolderSuggestAttacher): void {
+function renderOptionSource(card: HTMLElement, field: PropertyFieldConfig, plugin: EditorPersistence, rerender: () => void, attachFolderSuggest: FolderSuggestAttacher): void {
   field.optionSource ??= sourceForType("static");
   const source = field.optionSource;
   const advanced = card.createDiv({ cls: "property-panels-editor-subsection" });
@@ -235,4 +257,4 @@ const parseOptions = (value: string): OptionItem[] => value.split("\n").map((lin
   const label = rawLabel.join("|").trim() || optionValue;
   return { value: optionValue, label };
 });
-const persist = async (plugin: PropertyPanelsPlugin, rerender: () => void): Promise<void> => { await plugin.saveSettings(); rerender(); };
+const persist = async (plugin: EditorPersistence, rerender: () => void): Promise<void> => { await plugin.saveSettings(); rerender(); };

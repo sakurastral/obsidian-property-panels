@@ -27,7 +27,6 @@ Property Panels provides a visual settings editor for building compact metadata 
 - Search Select and Multi-select options with fuzzy matching; reorder, copy, edit, or remove Multi-select values.
 - Open wikilinks, Markdown links, and HTTP(S) URLs directly from displayed values.
 - Customize theme-aware colors, typography, spacing, borders, inputs, chips, ratings, and progress controls through Style Settings.
-- Export, validate, and restore configuration through the advanced JSON editor.
 
 Property Panels requires Obsidian 1.13.0 or newer and supports desktop and mobile.
 
@@ -64,9 +63,9 @@ BRAT can also check for updates to the installed testing version. See the [BRAT 
 ## Quick start
 
 1. Open **Settings → Property Panels**.
-2. Under **Default panels**, select **Add**.
+2. Open **Default panels**, then select **Add panel**.
 3. Choose the panel name, insertion position, title visibility, and layout.
-4. Under **Fields**, select **Add** and enter the frontmatter property name.
+4. In the panel editor, select **Add field** and enter the frontmatter property name. Select **Done** to save each dialog.
 5. Choose a field type and adjust its label, icon, column span, empty-value behavior, and type-specific controls.
 6. Add note rules if particular folders, tags, or wikilinks need a different panel configuration.
 
@@ -121,7 +120,6 @@ Rules match notes by folder, tag, or wikilink. Each rule can:
 - Extend the inherited panel configuration or replace it.
 - Override panel definitions and layout values.
 - Use priority to control the order of rules at the same depth.
-- Be checked with the built-in rule tester before use.
 
 ### Layout and labels
 
@@ -144,15 +142,50 @@ Each field can span 1–12 columns. The span is clamped to the active panel widt
 - `Backspace` in an empty search field does not remove an existing chip.
 - Rating controls support arrow keys, `Home`, `End`, `Delete`, and `Backspace`.
 
+## Layout and field controls in 1.2
+
+### Settings navigation
+
+The main settings page contains **Field defaults**, **Default panels**, **Note rules**, and **Panel display order**. Each configuration entry has its Open button on a separate left-aligned line; subpages place Back on its own left-aligned row above the title. Panel and Rule lists show summaries. Open a panel to manage its contents; select **Edit** on a field or group to open its settings. These dialogs edit a draft: **Done** saves, while **Cancel**, Escape, and closing the dialog discard it. Added items are inserted only after Done. Changes to the content list (move, copy, delete) save immediately.
+
+### Field defaults and long values
+
+Global defaults live in the plugin. Each field can inherit them or override them. Existing explicit long-value preferences are preserved, while newly created fields inherit the global default. **Long value display** supports wrap, ellipsis, and single-line horizontal scrolling. Native single-line text inputs scroll while editing; readonly text, links, headings, and chip text use the selected display mode. Chip text does not get forcibly changed by single-line layout.
+
+For multi-selects, choose multiple lines or a single horizontally scrollable chip strip. A single-line field may keep search visible or use a plus button. The plus button expands a full-width search row below; selecting an option keeps it open for consecutive additions. Escape or leaving the field closes it. Empty selections show search directly.
+
+### Image and Title fields
+
+- **Image** reads a Vault image path or wikilink from a property such as `banner: "[[default-cover.png]]"`. Choose **contain** to show the whole image or **cover** to fill and crop. Height is in pixels; use `0` to follow the group height. Click an editable image to change its property value. This version supports Vault images, not remote URLs or image galleries.
+- **Title** displays a text property or the current filename at H1–H6 size. Clicking an editable title opens a text input; Enter or blur saves and Escape cancels. Filename mode renames the note in its existing folder through Obsidian's file manager and honors Obsidian's link-update preferences. Duplicate or invalid names are rejected; the `.md` extension is managed automatically.
+
+### Nested groups
+
+A panel may mix Fields with horizontal and vertical groups. Groups control layout without adding visible borders or titles to the note. Configure spacing, top/equal-height alignment, narrow-container stacking, proportional child widths (for example `2, 3`), or fixed child widths (`0` uses the corresponding proportion). The order of widths matches the order of children.
+
+For a book card with a full-width title and a left cover:
+
+1. Add a Title field at the panel root.
+2. Add a horizontal group with proportions `2, 3` and equal-height alignment.
+3. Inside it, add an Image field (height `0`) and a vertical information group.
+4. Add author, publisher, and other fields to the vertical group.
+
+For the second arrangement, put that horizontal group first and add another horizontal group containing two fields below it. Use **Move to…** to move existing fields/groups between containers, arrows to reorder siblings, and Copy to duplicate. Groups are collapsed until opened, and support up to eight nesting levels. Narrow-container stacking activates below 480px. Flat panels continue using their existing column spans.
+
+### Display order
+
+**Panel display order** lists Default and Rule panels together, grouped by the six placement positions. Drag to reorder, or use the arrow controls. Panels sharing an ID have one order entry because they override the same panel. Unmatched rules are skipped, and rule `extend`/`replace` semantics are applied before ordering. Newly added/unranked panels follow ranked panels in their existing relative order. Moving a panel to another position puts it into that position's ordering list.
+
+The `examples` folder contains complete example configurations for both book layouts. To try one, disable Property Panels, back up `.obsidian/plugins/property-panels/data.json`, replace it with the example configuration, and enable the plugin again. Each example replaces the complete plugin configuration.
+
 ## Style Settings
 
 Property Panels works without the [Style Settings](https://github.com/mgmeyers/obsidian-style-settings) community plugin. When Style Settings is installed, controls are grouped into Panel, Field, Select, Rating and Progress, and Multi-select sections.
 
 Available controls include panel backgrounds and borders, title and label colors, field-input text and backgrounds, borderless inputs, Select colors, chip colors, Rating and Progress appearance, field value typography, icon styles, and drag-grip styles.
 
-Under **Multi-select styles → Multi-select layout**, choose **Single line** to keep chips and the search field on the same row. Chips scroll horizontally, including values longer than the available width, while suggestions open below the control. An empty selection gives the search field the full row; status messages stay below it. Spacing and search width scale with Obsidian's text size. This mode overrides chip wrapping and truncation; **Wrap (default)** retains the original layout.
+Multi-select layout and input border behavior are now configured in **Property Panels → Field defaults**, with an **Inherit default** option in each field. The previous two Style Settings choices are read once on upgrade when no field defaults have been saved. Colors, fonts, icon sizes, chip appearance, and overall panel borders remain in Style Settings. The former note CSS class for single-line layout is replaced by the field setting.
 
-Without Style Settings, add `property-panels-multiselect-nowrap` to a note's `cssclasses` property to enable the same layout for that note.
 
 Color presets use official Obsidian CSS variables whenever possible, so the panels follow the active theme. Custom light and dark colors remain available when a theme variable is not suitable.
 
@@ -178,9 +211,9 @@ If a panel cannot find its requested insertion point, Property Panels uses a nea
 
 ## Configuration backup and diagnostics
 
-The **Advanced JSON editor** can copy the complete configuration, validate an edited configuration before saving, and restore defaults after confirmation.
+Plugin configuration is stored in `.obsidian/plugins/property-panels/data.json`. Disable the plugin before manually replacing this file, and keep a copy of your existing configuration if you want to restore it later.
 
-Run **Property Panels: Copy diagnostics** from the command palette, or copy the same privacy-preserving report from the plugin settings.
+Run **Property Panels: Copy diagnostics** from the command palette to copy a privacy-preserving report. The main settings page contains only behavior, layout, field defaults, and the three configuration navigation rows.
 
 ## Development
 

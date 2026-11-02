@@ -4,12 +4,13 @@ import type {
   PluginSettings, ProgressConfig, PropertyFieldConfig, PropertyFieldType, RatingConfig,
   RuleMatchType, RulePanelConfig
 } from "../types";
+import { normalizeContent } from "../layout/content-tree";
 import { DEFAULT_SETTINGS } from "./defaults";
 
-const FIELD_TYPES: PropertyFieldType[] = ["text", "textarea", "number", "toggle", "select", "multi-select", "date", "datetime", "progress", "rating", "readonly", "link", "divider"];
+const FIELD_TYPES: PropertyFieldType[] = ["text", "textarea", "number", "toggle", "select", "multi-select", "date", "datetime", "progress", "rating", "readonly", "link", "divider", "image", "title"];
 const POSITIONS: PanelPosition[] = ["before-properties", "after-properties", "before-content", "after-content", "before-linked-mentions", "after-linked-mentions"];
 const LABELS: LabelDisplay[] = ["visible", "icon-label", "icon-only", "hidden"];
-const LONG_TEXT_DISPLAYS: LongTextDisplay[] = ["wrap", "truncate"];
+const LONG_TEXT_DISPLAYS: LongTextDisplay[] = ["inherit", "wrap", "truncate", "scroll"];
 const DENSITIES: LayoutConfig["density"][] = ["compact", "normal", "comfortable"];
 const LABEL_POSITIONS: LayoutConfig["labelPosition"][] = ["top", "left", "left-end", "inline"];
 const RULE_MATCH_TYPES: RuleMatchType[] = ["folder", "tag", "wikilink"];
@@ -17,7 +18,17 @@ const RULE_MATCH_TYPES: RuleMatchType[] = ["folder", "tag", "wikilink"];
 export function normalizeSettings(input: unknown): PluginSettings {
   const source = record(input);
   const behavior = record(source.behavior);
+  const defaults = record(source.fieldDefaults);
+  const order = record(source.panelOrder);
   return {
+    schemaVersion: 2,
+    fieldDefaults: {
+      multiSelectLayout: enumValue(defaults.multiSelectLayout, ["wrap", "single-line"], "wrap"),
+      multiSelectEntry: enumValue(defaults.multiSelectEntry, ["search", "button"], "button"),
+      longText: enumValue(defaults.longText, ["wrap", "truncate", "scroll"], "wrap"),
+      inputStyle: enumValue(defaults.inputStyle, ["theme", "borderless"], "theme")
+    },
+    panelOrder: Object.fromEntries(POSITIONS.map(position => [position, [...new Set(array(order[position]).filter((id): id is string => typeof id === "string"))]])),
     defaultConfig: normalizeBaseConfig(source.defaultConfig),
     rules: array(Array.isArray(source.rules) ? source.rules : source.folderRules).map(normalizeRule),
     behavior: {
@@ -41,12 +52,14 @@ function normalizePanel(input: unknown): PanelConfig {
   const source = record(input);
   const rawLayout = source.layout;
   const cssClass = optionalString(source.cssClass);
+  const fields = array(source.fields).map(normalizeField);
   return {
     id: nonEmptyString(source.id, crypto.randomUUID()),
     name: string(source.name, "Unnamed panel"),
     enabled: boolean(source.enabled, true),
     position: enumValue(source.position, POSITIONS, "after-properties"),
-    fields: array(source.fields).map(normalizeField),
+    fields,
+    ...(Array.isArray(source.content) ? { content: normalizeContent(source.content, fields) } : {}),
     showTitle: boolean(source.showTitle, true),
     showOnlyEmptyFields: boolean(source.showOnlyEmptyFields, false),
     collapsible: boolean(source.collapsible, false),
@@ -77,6 +90,11 @@ function normalizeField(input: unknown): PropertyFieldConfig {
     visible: boolean(source.visible, true),
     showWhenEmpty: boolean(source.showWhenEmpty, true),
     longText: enumValue(source.longText, LONG_TEXT_DISPLAYS, "wrap"),
+    multiSelectLayout: enumValue(source.multiSelectLayout, ["inherit", "wrap", "single-line"], "inherit"),
+    multiSelectEntry: enumValue(source.multiSelectEntry, ["inherit", "search", "button"], "inherit"),
+    inputStyle: enumValue(source.inputStyle, ["inherit", "theme", "borderless"], "inherit"),
+    ...(type === "image" ? { image: { fit: enumValue(record(source.image).fit, ["contain", "cover"], "contain"), height: clamp(number(record(source.image).height, 240), 0, 1200) } } : {}),
+    ...(type === "title" ? { title: { source: enumValue(record(source.title).source, ["property", "filename"], "property"), level: clamp(Math.round(number(record(source.title).level, 1)), 1, 6) } } : {}),
     columnSpan: clamp(Math.round(number(source.columnSpan, divider ? 12 : 1)), 1, 12),
     ...(!divider && label ? { label } : {}),
     ...(!divider ? { icon } : {}),

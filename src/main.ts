@@ -1,3 +1,4 @@
+import { migrateStyleDefaults } from "./settings/style-migration";
 import { getAllTags, MarkdownView, Notice, Plugin } from "obsidian";
 import { ConfigResolver } from "./config/config-resolver";
 import { OptionService } from "./options/option-service";
@@ -19,7 +20,18 @@ export default class PropertyPanelsPlugin extends Plugin {
   private refreshScheduler!: RefreshScheduler;
 
   async onload(): Promise<void> {
-    this.settings = this.normalizeSettings(await this.loadData());
+    const saved: unknown = await this.loadData();
+    this.settings = this.normalizeSettings(saved);
+    if (!saved || typeof saved !== "object" || !("fieldDefaults" in saved)) {
+      const path = `${this.app.vault.configDir}/plugins/obsidian-style-settings/data.json`;
+      try {
+        if (await this.app.vault.adapter.exists(path)) {
+          const style: unknown = JSON.parse(await this.app.vault.adapter.read(path));
+          this.settings.fieldDefaults = { ...this.settings.fieldDefaults!, ...migrateStyleDefaults(style) };
+        }
+      } catch { /* Optional plugin data may be unavailable; keep safe defaults. */ }
+      await this.persistSettings();
+    }
     this.configResolver = new ConfigResolver(this.settings, (path) => this.getRuleContext(path));
     this.repository = new PropertyRepository(this.app, () => this.settings.behavior.deleteEmptyValues);
     this.options = new OptionService(this.app);
@@ -32,7 +44,8 @@ export default class PropertyPanelsPlugin extends Plugin {
       this.options,
       positionResolver,
       () => this.settings.behavior.textSaveDelay,
-      () => this.settings.behavior.showInSourceView
+      () => this.settings.behavior.showInSourceView,
+      () => this.settings.fieldDefaults
     );
     this.refreshScheduler = new RefreshScheduler(() => this.refreshNow());
     this.addSettingTab(new PropertyPanelsSettingTab(this.app, this));

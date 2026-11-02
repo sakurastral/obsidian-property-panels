@@ -1,3 +1,4 @@
+import { renamePath } from "../components/field-display";
 import type { App, EventRef, TFile } from "obsidian";
 import type { PropertyValue } from "../types";
 
@@ -20,6 +21,21 @@ export class PropertyRepository {
     });
   }
 
+  imageSource(file: TFile, value: PropertyValue): string | undefined {
+    if (typeof value !== "string" || !value.trim()) return undefined;
+    const raw = value.trim();
+    const target = raw.startsWith("[[") || raw.startsWith("![[") ? raw.replace(/^!?\[\[/, "").replace(/\]\]$/, "").split("|")[0]! : raw;
+    const image = this.app.metadataCache.getFirstLinkpathDest(target, file.path);
+    return image && /^(png|jpe?g|webp|gif|svg|bmp|avif)$/i.test(image.extension) ? this.app.vault.getResourcePath(image) : undefined;
+  }
+
+  async rename(file: TFile, name: string): Promise<void> {
+    const path = renamePath(file.path, name);
+    if (path === file.path) return;
+    if (this.app.vault.getAbstractFileByPath(path)) throw new Error("A file with this name already exists.");
+    await this.app.fileManager.renameFile(file, path);
+  }
+
   recentlyWritten(file: TFile, property: string): boolean {
     return Date.now() - (this.localWrites.get(`${file.path}:${property}`) ?? 0) < 1000;
   }
@@ -28,7 +44,8 @@ export class PropertyRepository {
     const ref: EventRef = this.app.metadataCache.on("changed", (changed) => {
       if (changed.path === file.path) callback();
     });
-    return () => this.app.metadataCache.offref(ref);
+    const renamed = this.app.vault.on("rename", changed => { if (changed === file) callback(); });
+    return () => { this.app.metadataCache.offref(ref); this.app.vault.offref(renamed); };
   }
 }
 

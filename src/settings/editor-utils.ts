@@ -1,3 +1,4 @@
+import { cloneContent } from "../layout/content-tree";
 import type { OptionSourceConfig, PanelConfig, PropertyFieldConfig } from "../types";
 
 export const moveItem = <T>(items: T[], index: number, offset: -1 | 1): void => {
@@ -15,12 +16,12 @@ export const cloneField = (field: PropertyFieldConfig): PropertyFieldConfig => (
   id: crypto.randomUUID()
 });
 
-export const clonePanel = (panel: PanelConfig): PanelConfig => ({
-  ...structuredClone(panel),
-  id: crypto.randomUUID(),
-  name: `${panel.name} copy`,
-  fields: panel.fields.map(cloneField)
-});
+export const clonePanel = (panel: PanelConfig): PanelConfig => {
+  const fields = panel.fields.map(cloneField);
+  const ids = new Map(panel.fields.map((field, index) => [field.id, fields[index]!.id]));
+  return { ...structuredClone(panel), id: crypto.randomUUID(), name: `${panel.name} copy`, fields,
+    ...(panel.content ? { content: cloneContent(panel.content, ids) } : {}) };
+};
 
 export const createPanel = (name = "New panel"): PanelConfig => ({
   id: crypto.randomUUID(),

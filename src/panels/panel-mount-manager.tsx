@@ -1,4 +1,5 @@
 import { createRoot, type Root } from "react-dom/client";
+import type { FieldDefaults } from "../types";
 import type { MarkdownView, TFile } from "obsidian";
 import type { ConfigResolver } from "../config/config-resolver";
 import { PropertyPanel } from "../components/property-panel";
@@ -25,7 +26,8 @@ export class PanelMountManager {
     private readonly options: OptionService,
     private readonly resolver: PositionResolver,
     private readonly saveDelay: () => number,
-    private readonly showInSourceView: () => boolean
+    private readonly showInSourceView: () => boolean,
+    private readonly fieldDefaults: () => FieldDefaults | undefined
   ) {}
 
   refresh(view: MarkdownView): void {
@@ -39,6 +41,7 @@ export class PanelMountManager {
     }
     const resolved = this.config.resolve(file.path);
     const activeKeys = new Set<string>();
+    const previous = new Map<string, HTMLElement>();
     for (const panel of resolved.panels.filter((item) => item.enabled)) {
       const key = this.key(view, file, panel.id);
       activeKeys.add(key);
@@ -56,9 +59,12 @@ export class PanelMountManager {
       } else {
         this.resolver.place(mounted.container, placement);
       }
+      const prior = previous.get(panel.position);
+      if (prior && prior.parentElement === mounted.container.parentElement && prior.nextElementSibling !== mounted.container) prior.after(mounted.container);
+      previous.set(panel.position, mounted.container);
       const panelGap = panel.layout?.panelGap ?? resolved.layout.panelGap ?? 12;
       mounted.container.style.setProperty("--property-panels-panel-gap", `${panelGap}px`);
-      mounted.root.render(<PropertyPanel file={file} panel={panel} layout={resolved.layout} repository={this.repository} options={this.options} saveDelay={this.saveDelay()} />);
+      mounted.root.render(<PropertyPanel file={file} panel={panel} layout={resolved.layout} repository={this.repository} options={this.options} saveDelay={this.saveDelay()} {...(this.fieldDefaults() ? { fieldDefaults: this.fieldDefaults()! } : {})} />);
     }
     for (const [key, item] of this.mounted) if (item.view === view && !activeKeys.has(key)) this.unmount(key);
   }

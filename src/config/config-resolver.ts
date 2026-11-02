@@ -1,3 +1,4 @@
+import { orderPanels } from "./panel-order";
 import type { BasePanelConfig, LayoutConfig, PanelConfig, PanelRule, PluginSettings, ResolvedConfig, RuleMatchContext } from "../types";
 
 const normalize = (path: string): string => path.replace(/^\/+|\/+$/g, "");
@@ -69,6 +70,7 @@ export class ConfigResolver {
       panels: this.settings.defaultConfig.panels.map((panel) => ({ ...panel, fields: [...panel.fields] }))
     };
     for (const rule of matching) result = applyRule(result, rule);
+    result.panels = orderPanels(result.panels, this.settings.panelOrder);
     this.cache.set(cacheKey, result);
     return result;
   }
