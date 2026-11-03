@@ -1,3 +1,4 @@
+import { IMAGE_EXTENSION, imageOptions } from "./image-options";
 import { renamePath } from "../components/field-display";
 import type { App, EventRef, TFile } from "obsidian";
 import type { PropertyValue } from "../types";
@@ -26,8 +27,10 @@ export class PropertyRepository {
     const raw = value.trim();
     const target = raw.startsWith("[[") || raw.startsWith("![[") ? raw.replace(/^!?\[\[/, "").replace(/\]\]$/, "").split("|")[0]! : raw;
     const image = this.app.metadataCache.getFirstLinkpathDest(target, file.path);
-    return image && /^(png|jpe?g|webp|gif|svg|bmp|avif)$/i.test(image.extension) ? this.app.vault.getResourcePath(image) : undefined;
+    return image && IMAGE_EXTENSION.test(image.extension) ? this.app.vault.getResourcePath(image) : undefined;
   }
+
+  imageOptions() { return imageOptions(this.app.vault.getFiles()); }
 
   async rename(file: TFile, name: string): Promise<void> {
     const path = renamePath(file.path, name);

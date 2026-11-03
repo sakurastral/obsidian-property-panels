@@ -176,7 +176,7 @@ function renderTypeSettings(card: HTMLElement, field: PropertyFieldConfig, plugi
     numberSetting(advanced, "Maximum rating", rating.max, async (value) => { rating.max = Math.max(1, Math.round(value ?? 5)); await plugin.saveSettings(); });
     new Setting(advanced).setName("Allow clear").addToggle((toggle) => toggle.setValue(rating.allowClear).onChange(async (value) => { rating.allowClear = value; await plugin.saveSettings(); }));
   }
-  if (field.type === "select" || field.type === "multi-select") renderOptionSource(card, field, plugin, rerender, attachFolderSuggest);
+  if (field.type === "select" || field.type === "multi-select" || field.type === "title") renderOptionSource(card, field, plugin, rerender, attachFolderSuggest);
 }
 
 function renderOptionSource(card: HTMLElement, field: PropertyFieldConfig, plugin: EditorPersistence, rerender: () => void, attachFolderSuggest: FolderSuggestAttacher): void {
@@ -186,7 +186,7 @@ function renderOptionSource(card: HTMLElement, field: PropertyFieldConfig, plugi
   advanced.createEl("h6", { text: "Option source" });
   new Setting(advanced).setName("Source type").addDropdown((dropdown) => {
     SOURCE_TYPES.forEach((type) => { dropdown.addOption(type, type); });
-    dropdown.setValue(source.type).onChange(async (value) => { field.optionSource = sourceForType(value as OptionSourceConfig["type"]); await persist(plugin, rerender); });
+    dropdown.setValue(source.type).onChange(async (value) => { field.optionSource = sourceForType(value as OptionSourceConfig["type"]); if (field.type === "title" && field.optionSource.type === "folder") field.optionSource.wikilink = false; await persist(plugin, rerender); });
   });
   if (field.type === "multi-select") {
     new Setting(advanced).setName("Allow custom values").addToggle((toggle) => toggle.setValue(field.allowCustom ?? true).onChange(async (value) => { field.allowCustom = value; await plugin.saveSettings(); }));

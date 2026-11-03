@@ -1,6 +1,7 @@
 // A small settings-API test double, not a browser layout substitute.
 export class FakeElement {
   children: FakeElement[] = [];
+  classNames = new Set<string>();
   text = "";
   open = false;
   scrollTop = 0;
@@ -12,9 +13,9 @@ export class FakeElement {
   listeners: Record<string, () => void> = {};
   constructor(public tag = "div") {}
   empty(): void { this.children = []; }
-  addClass(): void {}
+  addClass(...names: string[]): void { names.forEach(name => this.classNames.add(name)); }
   closest(): FakeElement | null { return null; }
-  createEl(tag: string, options: { text?: string; cls?: string; attr?: Record<string, string> } = {}): FakeElement { const child = new FakeElement(tag); child.text = options.text ?? ""; this.children.push(child); return child; }
+  createEl(tag: string, options: { text?: string; cls?: string; attr?: Record<string, string> } = {}): FakeElement { const child = new FakeElement(tag); child.text = options.text ?? ""; if (options.cls) options.cls.split(" ").forEach(name => child.classNames.add(name)); this.children.push(child); return child; }
   createDiv(options = {}): FakeElement { const tag = "div"; return this.createEl(tag, options); }
   createSpan(options = {}): FakeElement { const tag = "span"; return this.createEl(tag, options); }
   addEventListener(name: string, callback: () => void): void { this.listeners[name] = callback; }

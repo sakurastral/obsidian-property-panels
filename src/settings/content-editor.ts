@@ -29,6 +29,11 @@ export function renderContentEditor(parent: HTMLElement, panel: PanelConfig, plu
   const groupModal = (group?: ContentGroup, nodes?: ContentNode[]) => {
     new DraftModal(plugin.app, group ? "Edit group" : "Add group", group ?? createGroup(), (container, draft) => {
       new Setting(container).setName("Name").addText(text => text.setValue(draft.name).onChange(value => { draft.name = value; }));
+      new Setting(container).setName("Column span").setDesc("Columns occupied in the panel grid. Nested groups occupy one slot in their parent group.").addDropdown(dropdown => {
+        dropdown.addOption("full", "Full row");
+        for (let count = 1; count <= 12; count++) dropdown.addOption(String(count), String(count));
+        dropdown.setValue(String(draft.columnSpan ?? "full")).onChange(value => { draft.columnSpan = value === "full" ? "full" : Number(value); });
+      });
       new Setting(container).setName("Direction").addDropdown(dropdown => dropdown.addOptions({ horizontal: "Horizontal", vertical: "Vertical" }).setValue(draft.direction).onChange(value => { draft.direction = value as ContentGroup["direction"]; }));
       new Setting(container).setName("Alignment").addDropdown(dropdown => dropdown.addOptions({ start: "Top", stretch: "Equal height" }).setValue(draft.align).onChange(value => { draft.align = value as ContentGroup["align"]; }));
       new Setting(container).setName("Column proportions").setDesc("One number per child, such as 2, 3. Missing values use 1.").addText(text => text.setValue(draft.weights.join(", ")).onChange(value => { draft.weights = value.split(",").map(v => Math.max(0.1, Math.min(100, Number(v) || 1))); }));
@@ -51,7 +56,8 @@ export function renderContentEditor(parent: HTMLElement, panel: PanelConfig, plu
     const renderNodes = (container: HTMLElement, nodes: ContentNode[], depth: number) => {
       nodes.forEach((node, index) => {
         const field = node.kind === "field" ? panel.fields.find(item => item.id === node.fieldId) : undefined;
-        const row = new Setting(container).setName(node.kind === "group" ? node.name : field?.label || field?.property || "Divider").setDesc(node.kind === "group" ? `${node.direction} · ${node.children.length} items` : field?.type ?? "field");
+        const nodeContainer = node.kind === "group" ? container.createDiv({ cls: "property-panels-content-group-node" }) : container;
+        const row = new Setting(nodeContainer).setName(node.kind === "group" ? node.name : field?.label || field?.property || "Divider").setDesc(node.kind === "group" ? `${node.direction} · ${node.children.length} items` : field?.type ?? "field");
         row.settingEl.addClass("property-panels-content-row");
         row.addButton(b => b.setButtonText("Edit").onClick(() => node.kind === "group" ? groupModal(node) : fieldModal(node.fieldId)));
         row.addExtraButton(b => b.setIcon("arrow-up").setTooltip("Move up").setDisabled(index === 0).onClick(() => { panel.content ??= nodes; moveItem(nodes, index, -1); void save(); }));
@@ -85,9 +91,9 @@ export function renderContentEditor(parent: HTMLElement, panel: PanelConfig, plu
           });
         });
         if (node.kind === "group") {
-          const details = container.createEl("details", { cls: "property-panels-content-group" }); details.open = expanded.has(node.id);
+          const details = nodeContainer.createEl("details", { cls: "property-panels-content-group" }); details.open = expanded.has(node.id);
           details.createEl("summary", { text: `${node.name} contents` });
-          const children = details.createDiv(); let built = false;
+          const children = details.createDiv({ cls: "property-panels-content-group-children" }); let built = false;
           const build = () => { if (built) return; built = true;
             const controls = new Setting(children);
             controls.addButton(b => b.setButtonText("Add field").onClick(() => fieldModal(undefined, node.children)));

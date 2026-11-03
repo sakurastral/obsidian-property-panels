@@ -11,7 +11,7 @@ export type LabelDisplay = "visible" | "icon-label" | "icon-only" | "hidden";
 export type LongTextDisplay = "inherit" | "wrap" | "truncate" | "scroll";
 export interface FieldDefaults { multiSelectLayout: "wrap" | "single-line"; multiSelectEntry: "search" | "button"; longText: Exclude<LongTextDisplay, "inherit">; inputStyle: "theme" | "borderless" }
 export type ContentNode = { kind: "field"; fieldId: string } | ContentGroup;
-export interface ContentGroup { kind: "group"; id: string; name: string; direction: "horizontal" | "vertical"; gap: number; align: "start" | "stretch"; stackOnNarrow: boolean; weights: number[]; fixedWidths?: number[]; children: ContentNode[] }
+export interface ContentGroup { columnSpan?: number | "full"; kind: "group"; id: string; name: string; direction: "horizontal" | "vertical"; gap: number; align: "start" | "stretch"; stackOnNarrow: boolean; weights: number[]; fixedWidths?: number[]; children: ContentNode[] }
 export type FolderMatchMode = "folder-only" | "folder-and-children";
 export type RuleMatchType = "folder" | "tag" | "wikilink";
 

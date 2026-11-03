@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.1
+
+- Kept H1–H6 typography during Title editing, with wrapping and automatic textarea height.
+- Matched Title display/editor padding, border space and width, and included borders in textarea height calculations.
+- Reattached existing React roots after note redraws and kept file identity stable across renames, preserving the current panel collapse state after saves.
+- Added per-Title option sources, free-text suggestions, draft selection, Enter/blur save, and Escape cancellation for both property and filename titles.
+- Reworked Image inputs to use normal field styling and on-demand Vault image suggestions with names and paths. Kept previews visible while changing images and moved change/clear actions into the native context menu, with keyboard access.
+- Added Group column spans so groups and fields can share a panel grid row. Existing groups retain their full-row placement; new groups default to one column.
+- Removed hidden child tracks and empty nested groups before computing horizontal widths. A sole visible child fills the group.
+- Wrapped Group headings and contents together in the settings editor. Indented both the contents summary and children by 1.5rem per level on desktop and 1rem on narrow screens, including collapsed groups, and normalized row padding.
+
 ## 1.2.0
 
 - Kept single-line multi-select search mounted after adding the first value and dismissed suggestions on outside pointer events even when focus does not move.

@@ -1,6 +1,9 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("obsidian", () => ({ Keymap: {}, Menu: class {}, Notice: class {}, setIcon: () => undefined }));
-vi.mock("react-dom/client", () => ({ createRoot: () => ({ render: () => undefined, unmount: () => undefined }) }));
+const roots = vi.hoisted(() => [] as Array<{ render: ReturnType<typeof vi.fn>; unmount: ReturnType<typeof vi.fn> }>);
+vi.mock("react-dom/client", () => ({ createRoot: () => {
+  const root = { render: vi.fn(), unmount: vi.fn() }; roots.push(root); return root;
+} }));
 import { PanelMountManager } from "../src/panels/panel-mount-manager";
 import { ConfigResolver } from "../src/config/config-resolver";
 import { normalizeSettings } from "../src/settings/settings-normalizer";
@@ -23,6 +26,7 @@ class Node {
   after(child: Node): void { const parent = this.parentElement!; child.remove(); parent.children.splice(parent.children.indexOf(this) + 1, 0, child); child.parentElement = parent; parent.mutations++; }
 }
 beforeEach(() => {
+  roots.length = 0;
   vi.stubGlobal("createDiv", () => new Node());
   vi.stubGlobal("MutationObserver", class { observe(): void {} disconnect(): void {} });
   vi.stubGlobal("window", { clearTimeout: () => undefined });
@@ -44,5 +48,26 @@ describe("mounted panel order", () => {
     const mutations = host.mutations;
     manager.refresh(view); expect(host.mutations).toBe(mutations);
     manager.destroy(); expect(host.children).toHaveLength(0);
+  });
+  it("preserves the React root after metadata redraws and filename title saves", () => {
+    const settings = normalizeSettings({ defaultConfig: { panels: [{ id: "collapsed-panel", defaultCollapsed: true, fields: [] }] } });
+    const config = new ConfigResolver(settings), host = new Node();
+    const resolver = new PositionResolver(() => undefined);
+    vi.spyOn(resolver, "resolve").mockImplementation(() => ({ parent: host as unknown as HTMLElement, reference: null, where: "append", resolvedBy: "test" }));
+    const manager = new PanelMountManager(config, {} as PropertyRepository, {} as OptionService, resolver, () => 500, () => false, () => settings.fieldDefaults);
+    const file = { path: "Note.md" };
+    const view = { file, containerEl: host, getMode: () => "preview" } as unknown as MarkdownView;
+    manager.refresh(view);
+    const container = host.children[0]!, root = roots[0]!;
+    // Obsidian removes the host's panel container when rebuilding the note DOM.
+    container.remove(); config.clear(); manager.refresh(view);
+    expect(host.children).toEqual([container]); expect(roots).toHaveLength(1); expect(root.unmount).not.toHaveBeenCalled();
+    file.path = "Renamed.md"; config.clear(); manager.refresh(view);
+    expect(host.children).toEqual([container]); expect(roots).toHaveLength(1); expect(root.unmount).not.toHaveBeenCalled();
+    // A different file must get its own initial state, even at the old path.
+    Object.assign(view, { file: { path: "Note.md" } }); manager.refresh(view);
+    expect(roots).toHaveLength(2); expect(root.unmount).toHaveBeenCalledOnce();
+    expect(host.children[0]).not.toBe(container);
+    manager.destroy(); expect(roots[1]!.unmount).toHaveBeenCalledOnce();
   });
 });

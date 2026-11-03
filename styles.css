@@ -791,7 +791,7 @@ settings:
 .property-panels-long-scroll .property-panels-value-text { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 .property-panels-long-scroll > .property-panels-readonly:not(.property-panels-chips) { display: block; }
 .property-panels-panel { container-type: inline-size; }
-.property-panels-group { display: grid; min-width: 0; grid-column: 1 / -1; }
+.property-panels-group { display: grid; min-width: 0; grid-column: span var(--property-panels-group-column-span, 1); }
 .property-panels-group-horizontal { grid-template-columns: var(--property-panels-group-columns); }
 .property-panels-group-vertical { grid-template-columns: minmax(0, 1fr); }
 .property-panels-group > .property-panels-group { grid-column: auto; }
@@ -799,19 +799,27 @@ settings:
 @container (max-width: 480px) {
   .property-panels-group-horizontal.property-panels-group-stack { grid-template-columns: minmax(0, 1fr); }
 }
-.property-panels-image { display: flex; min-height: 120px; height: 100%; align-items: center; justify-content: center; padding: 0; background: transparent; border: none; box-shadow: none; overflow: hidden; }
-.property-panels-image img { display: block; width: 100%; min-width: 0; border-radius: var(--radius-s); }
-.property-panels-title-edit { display: block; height: auto; text-align: start; padding: 0; background: transparent; border: none; box-shadow: none; white-space: normal; }
+.property-panels-title-edit { height: auto; text-align: start; background: transparent; box-shadow: none; }
 .property-panels-heading { margin: 0; color: var(--text-normal); }
 .property-panels-page-card { padding: 0 16px; background: var(--background-secondary); border-radius: var(--radius-l); }
-.property-panels-content-group { padding-inline-start: 16px; border-inline-start: 1px solid var(--background-modifier-border); }
-.property-panels-content-group > summary { cursor: pointer; color: var(--text-muted); padding-block: 6px; }
+.property-panels-content-editor { --property-panels-content-indent: 1.5rem; }
+.property-panels-content-editor .property-panels-content-row { padding-inline: 0; }
+.property-panels-content-editor .property-panels-content-group {
+  margin: 0;
+  padding: 0;
+  padding-inline-start: var(--property-panels-content-indent);
+  border: none;
+  border-inline-start: 1px solid var(--background-modifier-border);
+}
+.property-panels-content-group-children { padding: 0; border: none; }
+.property-panels-content-group > summary { cursor: pointer; color: var(--text-muted); padding-block: .375rem; list-style-position: inside; }
+.property-panels-content-group-children > .setting-item { padding-inline: 0; }
 .property-panels-content-row .setting-item-control { flex-wrap: wrap; }
 .property-panels-edit-modal { width: min(760px, 95vw); }
 .property-panels-edit-modal .property-panels-editor-grid { display: block; }
 @media (max-width: 600px) {
   .property-panels-page-card { padding: 0 8px; }
-  .property-panels-content-group { padding-inline-start: 8px; }
+  .property-panels-content-editor { --property-panels-content-indent: 1rem; }
 }
 .property-panels-readonly { overflow-wrap: anywhere; color: var(--property-panels-value-color-choice, var(--text-normal)); }
 .property-panels-field > label.property-panels-visually-hidden {
@@ -904,8 +912,6 @@ settings:
   .property-panels-editor-rule > summary { align-items: flex-start; flex-direction: column; }
 }
 
-.property-panels-image.is-fill { position: relative; }
-.property-panels-image.is-fill img { position: absolute; inset: 0; }
 .property-panels-long-scroll .property-panels-heading { white-space: nowrap; overflow-x: auto; }
 .property-panels-long-truncate .property-panels-heading { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -933,3 +939,38 @@ settings:
   width: 100%;
 }
 .property-panels-settings .property-panels-back-row > .setting-item-info { display: none; }
+
+/* Image and Title share normal field input colors and per-field border behavior. */
+.property-panels-display-control { min-width: 0; }
+.property-panels-display-control.is-image { display: flex; flex-direction: column; gap: .5rem; }
+.property-panels-image-preview { display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: var(--radius-s); }
+.property-panels-image-preview img { display: block; width: 100%; min-width: 0; }
+.property-panels-image-preview.is-fill { position: relative; flex: 1 1 auto; min-height: 7.5rem; }
+.property-panels-image-preview.is-fill img { position: absolute; inset: 0; }
+.property-panels-image-preview[tabindex]:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
+.property-panels-suggestion-editor { position: relative; min-width: 0; }
+.property-panels-suggestion-editor > .property-panels-options { top: calc(100% + .25rem); left: 0; box-sizing: border-box; font-size: var(--font-text-size); font-weight: normal; line-height: var(--line-height-normal, 1.5); }
+.property-panels-image-path { display: block; color: var(--text-muted); overflow-wrap: anywhere; }
+.property-panels-field-title .property-panels-display-control.is-title {
+  font-size: var(--property-panels-heading-size);
+  font-weight: var(--property-panels-heading-weight);
+  line-height: var(--property-panels-heading-line-height);
+}
+.property-panels-field-title :is(.property-panels-title-surface, .property-panels-heading, textarea.property-panels-title-editor) {
+  font-size: inherit; font-weight: inherit; line-height: inherit; font-family: inherit;
+}
+.property-panels-field-title .property-panels-title-surface {
+  display: block; width: 100%; min-height: 0; margin: 0;
+  padding: .15em .25em; box-sizing: border-box;
+  border-width: var(--input-border-width, 1px); border-style: solid;
+  white-space: pre-wrap; overflow-wrap: anywhere; letter-spacing: inherit;
+}
+.property-panels-field-title .property-panels-title-surface:not(textarea) { border-color: transparent; }
+.property-panels-field-title .property-panels-heading { padding: 0; border: none; letter-spacing: inherit; }
+.property-panels-field-title textarea.property-panels-title-editor {
+  resize: none; overflow: hidden;
+}
+.property-panels-field-title .property-panels-option-status { font-size: var(--font-ui-small); font-weight: normal; }
+@media (max-width: 600px) { .property-panels-grid > .property-panels-group { grid-column: span 1; } }
+
+.property-panels-field-image > .property-panels-display-control { flex: 1 1 auto; }

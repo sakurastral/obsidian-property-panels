@@ -20,6 +20,7 @@ export class PanelMountManager {
   private readonly mounted = new Map<string, MountedPanel>();
   private readonly observed = new Map<MarkdownView, ObservedView>();
   private readonly viewIds = new WeakMap<MarkdownView, string>();
+  private readonly fileIds = new WeakMap<TFile, string>();
   constructor(
     private readonly config: ConfigResolver,
     private readonly repository: PropertyRepository,
@@ -48,8 +49,9 @@ export class PanelMountManager {
       const placement = this.resolver.resolve(view, panel.position);
       if (!placement) continue;
       let mounted = this.mounted.get(key);
-      if (!mounted || !mounted.container.isConnected) {
-        if (mounted) mounted.root.unmount();
+      // A metadata save can replace Obsidian's host DOM. Reattach the existing
+      // React root so transient state, including the user's collapse choice, survives.
+      if (!mounted) {
         const container = createDiv({ cls: "property-panels-root" });
         container.dataset.propertyPanelId = panel.id;
         container.dataset.propertyPanelKey = key;
@@ -114,6 +116,8 @@ export class PanelMountManager {
   private key(view: MarkdownView, file: TFile, panelId: string): string {
     let viewId = this.viewIds.get(view);
     if (!viewId) { viewId = crypto.randomUUID(); this.viewIds.set(view, viewId); }
-    return `${viewId}:${file.path}:${panelId}`;
+    let fileId = this.fileIds.get(file);
+    if (!fileId) { fileId = crypto.randomUUID(); this.fileIds.set(file, fileId); }
+    return `${viewId}:${fileId}:${panelId}`;
   }
 }

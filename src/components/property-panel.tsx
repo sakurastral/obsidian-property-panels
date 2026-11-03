@@ -1,4 +1,4 @@
-import { panelContent, groupColumns } from "../layout/content-tree";
+import { panelContent, groupColumns, visibleContent } from "../layout/content-tree";
 import { effectiveField } from "./field-display";
 import { DisplayControl } from "./display-control";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -68,7 +68,7 @@ export function PropertyPanel({ file, panel, layout, repository, options, saveDe
       )}
       {!collapsed && (
         <div className={`property-panels-grid property-panels-label-${effective.labelPosition}`}>
-          <PanelContent nodes={panelContent(panel)} fields={renderedFields.map(field => effectiveField(field, fieldDefaults))} file={file} repository={repository} options={options} saveDelay={saveDelay} revision={revision} columnCount={effective.columns} />
+          <PanelContent nodes={visibleContent(panelContent(panel), new Set(renderedFields.map(field => field.id)))} fields={renderedFields.map(field => effectiveField(field, fieldDefaults))} file={file} repository={repository} options={options} saveDelay={saveDelay} revision={revision} columnCount={effective.columns} />
         </div>
       )}
     </section>
@@ -81,10 +81,7 @@ function PanelContent({ nodes, fields, ...props }: Omit<FieldProps, "field"> & {
       const field = fields.find(item => item.id === node.fieldId);
       return field ? <Field key={field.id} field={field} {...props} /> : null;
     }
-    const visible = new Set(fields.map(field => field.id));
-    const containsField = (items: ContentNode[]): boolean => items.some(item => item.kind === "field" ? visible.has(item.fieldId) : containsField(item.children));
-    if (!containsField(node.children)) return null;
-    const groupStyle = { "--property-panels-group-columns": groupColumns(node), gap: `${node.gap}px`, alignItems: node.align === "stretch" ? "stretch" : "start" } as CSSProperties;
+    const groupStyle = { "--property-panels-group-column-span": String(node.columnSpan === "full" || node.columnSpan === undefined ? props.columnCount : effectiveColumnSpan(node.columnSpan, props.columnCount)), "--property-panels-group-columns": groupColumns(node), gap: `${node.gap}px`, alignItems: node.align === "stretch" ? "stretch" : "start" } as CSSProperties;
     return <div key={node.id} className={`property-panels-group property-panels-group-${node.direction}${node.stackOnNarrow ? " property-panels-group-stack" : ""}`} style={groupStyle}>
       <PanelContent nodes={node.children} fields={fields} {...props} columnCount={1} />
     </div>;
@@ -126,7 +123,7 @@ interface ControlProps extends Omit<FieldProps, "columnCount"> { id: string; val
 function FieldControl(props: ControlProps) {
   const { field, value, repository, file, id } = props;
   const write = useCallback((next: PropertyValue) => void repository.write(file, field.property, next).catch((error: unknown) => new Notice(error instanceof Error ? error.message : "Unable to save property.")), [repository, file, field.property]);
-  if (field.type === "image" || field.type === "title") return <DisplayControl {...props} write={write} />;
+  if (field.type === "image" || field.type === "title") return <DisplayControl {...props} />;
   if (field.type === "readonly") return <ReadonlyControl id={id} value={value} file={file} options={props.options} />;
   if (field.type === "link") return <LinkControl id={id} value={value} file={file} options={props.options} write={write} />;
   if (field.type === "toggle") return <input id={id} type="checkbox" checked={Boolean(value)} disabled={!field.editable} onChange={(event) => write(event.target.checked)} />;
