@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2
+
+- Fixed an Obsidian 1.16 layout issue where adding property panels could cause Linked mentions to appear above the note body. Embedded backlinks now follow the note's DOM order when panels are mounted in the editor grid.
+- Removed redundant blur-event type assertions in Image/Title and Multi-select controls to resolve ESLint failures with the official React types.
+- Added tests to the Node.js build matrix and required lint, tests and build to pass before creating draft releases.
+
 ## 1.2.1
 
 - Kept H1–H6 typography during Title editing, with wrapping and automatic textarea height.

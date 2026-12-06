@@ -1,0 +1,6 @@
+fix: restore backlinks layout in Obsidian 1.16
+
+- keep embedded backlinks in DOM order when panels are mounted in the editor grid
+- remove redundant blur-event type assertions flagged by ESLint
+- run lint, tests and build before creating draft releases
+- bump version to 1.2.2 and update release documentation

@@ -581,6 +581,12 @@ settings:
     format: px
 */
 .property-panels-root { margin: var(--property-panels-panel-gap, 12px) 0; }
+/* Obsidian 1.16 uses a named grid row for backlinks. Additional panel rows
+   can push the editor body past that row. Follow the native DOM order instead
+   whenever Property Panels inserts siblings into the editor grid. */
+.markdown-source-view .cm-sizer.has-backlinks:has(> .property-panels-root) > .embedded-backlinks {
+  grid-row: auto !important;
+}
 .property-panels-panel {
   background: var(--property-panels-background-choice, transparent);
   border-color: var(--property-panels-border-color-choice, var(--background-modifier-border));

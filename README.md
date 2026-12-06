@@ -244,6 +244,8 @@ Release tags use the exact plugin version without a `v` prefix. Each GitHub rele
 
 See [CHANGELOG.md](CHANGELOG.md) for release history.
 
+Before tagging a release, run `npm ci`, `npm run lint`, `npm test`, and `npm run build`. The branch and pull-request workflow performs these checks on its Node.js version matrix. The tag workflow requires all checks to pass before creating a draft GitHub release.
+
 ## Support and feedback
 
 Report bugs or request features through [GitHub Issues](https://github.com/sakurastral/obsidian-property-panels/issues). When reporting a placement issue, include the Obsidian version, platform, theme, view mode, requested panel position, and the output of **Copy diagnostics**. Do not include private note content.

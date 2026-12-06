@@ -437,7 +437,7 @@ export function MultiSelect({ id, field, file, options, items, selected, status,
     }
   };
   return <div ref={container} id={id} className={`property-panels-multiselect${field.multiSelectLayout === "single-line" ? " is-single-line" : ""}${entryButton ? " has-entry-button" : ""}`} onBlur={(event) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) dismiss();
+    if (!event.currentTarget.contains(event.relatedTarget)) dismiss();
   }}>
     <div className="property-panels-chips">{selected.map((item, index) => (
       <span className="property-panels-chip" key={`${item}:${index}`}

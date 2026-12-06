@@ -141,7 +141,7 @@ export function DisplayControl({ id, field, value, file, repository, options }: 
     onKeyDown: keyDown
   };
   return <div ref={root} className={`property-panels-display-control${image ? " is-image" : " is-title"}`} {...(headingStyle ? { style: headingStyle } : {})}
-    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) dismiss(); }}>
+    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) dismiss(); }}>
     {image && src && <div className={`property-panels-image-preview${field.image?.height === 0 ? " is-fill" : ""}`}
       id={editorVisible ? undefined : id} {...(field.editable ? {
         tabIndex: 0, role: "button", "aria-label": `Edit ${field.label || field.property || "Image"}`,
