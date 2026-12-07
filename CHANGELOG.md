@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.3
+
+- Fixed a Live Preview regression introduced by 1.2.2 where clicking note links revealed Markdown syntax instead of opening them.
+- Preserve Obsidian's named text and backlinks grid tracks and add rows dynamically for visible panels, so embedded backlinks remain below the note body.
+- Recalculate the editor grid when panel or native header visibility changes and restore the native layout when panels are removed.
+
 ## 1.2.2
 
 - Fixed an Obsidian 1.16 layout issue where adding property panels could cause Linked mentions to appear above the note body. Embedded backlinks now follow the note's DOM order when panels are mounted in the editor grid.

@@ -7,6 +7,7 @@ import type { OptionService } from "../options/option-service";
 import { PositionResolver } from "../placement/position-resolver";
 import type { PropertyRepository } from "../properties/property-repository";
 import { shouldMountPanels } from "./view-visibility";
+import { EditorGridLayout } from "../placement/editor-grid-layout";
 
 interface MountedPanel { key: string; container: HTMLElement; root: Root; view: MarkdownView; panelId: string }
 interface ObservedView { observer: MutationObserver; timer?: number }
@@ -21,6 +22,7 @@ export class PanelMountManager {
   private readonly observed = new Map<MarkdownView, ObservedView>();
   private readonly viewIds = new WeakMap<MarkdownView, string>();
   private readonly fileIds = new WeakMap<TFile, string>();
+  private readonly editorGrid = new EditorGridLayout();
   constructor(
     private readonly config: ConfigResolver,
     private readonly repository: PropertyRepository,
@@ -69,6 +71,7 @@ export class PanelMountManager {
       mounted.root.render(<PropertyPanel file={file} panel={panel} layout={resolved.layout} repository={this.repository} options={this.options} saveDelay={this.saveDelay()} {...(this.fieldDefaults() ? { fieldDefaults: this.fieldDefaults()! } : {})} />);
     }
     for (const [key, item] of this.mounted) if (item.view === view && !activeKeys.has(key)) this.unmount(key);
+    this.editorGrid.refresh(view);
   }
 
   refreshAll(views: MarkdownView[]): void {
@@ -112,6 +115,7 @@ export class PanelMountManager {
   }
   private unmountPanels(view: MarkdownView): void {
     for (const [key, item] of this.mounted) if (item.view === view) this.unmount(key);
+    this.editorGrid.clear(view);
   }
   private key(view: MarkdownView, file: TFile, panelId: string): string {
     let viewId = this.viewIds.get(view);
