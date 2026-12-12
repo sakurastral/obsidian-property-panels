@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.4.0
+
+- Put panel configuration first and open top-level sections as native Obsidian settings pages.
+- Organize field and panel dialogs into sections and keep actions visible on long forms.
+- Move secondary actions into menus, simplify nested group controls and confirm deletions.
+- Search and collapse transfer selections, view partial checkboxes and review counts before importing.
+- Choose the default profile in one dropdown. Keep the existing export format and local destination preferences.
+- Fix clearing a panel layout override and restore removed fields if saving fails.
+
+- Choose the vault root, an existing vault folder or desktop Save As for JSON exports. Remember a local default for quick export.
+- Copy fields and nested groups between panels, rules and vaults with new IDs.
+- Export all or selected settings, including individual panels inside rules.
+- Manage multiple named export profiles and run quick export from the command palette.
+- Import with a preview, scope selection, ID matching, source warnings and a verified recovery file.
+- Reject duplicate panel IDs in the same panel list while allowing intentional overrides across rules.
+
 ## 1.3.1
 
 - Let Select, Multi-select and Title option filters read a property of the current note.

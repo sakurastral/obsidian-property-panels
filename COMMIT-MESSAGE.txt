@@ -1,6 +1,7 @@
-feat(options): filter suggestions by current note properties
+feat(settings): streamline panel editing and configuration transfers
 
-- Support dependent options for Select, Multi-select and Title
-- Share source reads while isolating filtered results per note
-- Preserve stored values and ignore stale responses after parent changes
-- Test list comparisons, links, empty parents and settings persistence
+- Open native settings pages and group editor controls by purpose
+- Use contextual menus and confirm deletions with impact counts
+- Copy fields and groups between panels, rules and vaults
+- Search export selections and manage named profiles and destinations
+- Preview selective imports and verify a recovery file before applying

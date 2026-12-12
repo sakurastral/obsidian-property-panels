@@ -64,6 +64,7 @@ export interface BehaviorSettings {
   textSaveDelay: number; deleteEmptyValues: boolean; showInSourceView: boolean; debugLogging: boolean;
 }
 export interface PluginSettings {
+  exportProfiles?: import("./transfer/scope").Profiles;
   fieldDefaults?: FieldDefaults; panelOrder?: Partial<Record<PanelPosition, string[]>>; schemaVersion?: number;
   defaultConfig: BasePanelConfig; rules: PanelRule[]; behavior: BehaviorSettings;
 }

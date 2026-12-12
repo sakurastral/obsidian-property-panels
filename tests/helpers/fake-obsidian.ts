@@ -4,6 +4,16 @@ export class FakeElement {
   classNames = new Set<string>();
   text = "";
   open = false;
+  hidden = false;
+  checked = false;
+  indeterminate = false;
+  attrs: Record<string, string> = {};
+  setAttribute(name: string, value: string): void { this.attrs[name] = value; }
+  focus(): void {}
+  getBoundingClientRect() { return { left: 0, bottom: 20 }; }
+  querySelectorAll(selector: string): FakeElement[] {
+    return elements(this).filter(el => el.tag === "details" && (selector === "details[open]" ? el.open : !!el.dataset.section));
+  }
   scrollTop = 0;
   value = "";
   disabled = false;
@@ -12,6 +22,7 @@ export class FakeElement {
   setting?: Setting;
   listeners: Record<string, () => void> = {};
   constructor(public tag = "div") {}
+  select(): void { this.dataset.selected = "true"; }
   empty(): void { this.children = []; }
   addClass(...names: string[]): void { names.forEach(name => this.classNames.add(name)); }
   closest(): FakeElement | null { return null; }
@@ -23,6 +34,10 @@ export class FakeElement {
 export class Control {
   text = ""; tooltip = ""; value = ""; disabled = false;
   inputEl = new FakeElement("input");
+  extraSettingsEl = new FakeElement();
+  setTitle(value: string): this { this.tooltip = value; return this; }
+  setDestructive(): this { return this; }
+  setWarning(): this { return this; }
   buttonEl = new FakeElement("button");
   changed: (value: never) => unknown = () => undefined;
   clicked: () => unknown = () => undefined;
@@ -42,6 +57,7 @@ export class Control {
 }
 export class Setting {
   name = ""; desc = ""; controls: Control[] = [];
+  nameEl = new FakeElement();
   settingEl: FakeElement;
   constructor(parent: FakeElement) { this.settingEl = parent.createDiv(); this.settingEl.setting = this; }
   setName(value: string): this { this.name = value; return this; }
@@ -69,3 +85,40 @@ export class Notice { constructor(public message: string) {} }
 export const settingsIn = (el: FakeElement): Setting[] => [...(el.setting ? [el.setting] : []), ...el.children.flatMap(settingsIn)];
 export function control(el: FakeElement, name: string): Control { const result = settingsIn(el).find(setting => setting.name === name)?.controls[0]; if (!result) throw new Error(`No setting: ${name}`); return result; }
 export function button(el: FakeElement, label: string): Control { const result = settingsIn(el).flatMap(setting => setting.controls).find(control => control.text === label || control.tooltip === label); if (!result) throw new Error(`No button: ${label}`); return result; }
+
+export const Platform = { isDesktopApp: true };
+
+export class Menu {
+  static latest: Menu;
+  items: Control[] = [];
+  addSeparator(): void {}
+  addItem(build: (item: Control) => void): void {
+    const item = new Control();
+    build(item);
+    this.items.push(item);
+  }
+  showAtPosition(): void { Menu.latest = this; }
+}
+export class SettingPage {
+  containerEl = new FakeElement();
+  title = "";
+  hide(): void {}
+}
+export function elements(root: FakeElement): FakeElement[] {
+  return [root, ...root.children.flatMap(elements)];
+}
+export function checkbox(root: FakeElement, name: string): FakeElement {
+  const line = elements(root).find(el => el.tag === "label" && el.children.some(child => child.text === name));
+  const input = line?.children.find(el => el.tag === "input");
+  if (!input) throw new Error("No checkbox for " + name);
+  return input;
+}
+export async function menuAction(container: FakeElement, trigger: string, action: string): Promise<void> {
+  await button(container, trigger).clicked();
+  const item = Menu.latest.items.find(i => i.tooltip === action);
+  if (!item || item.disabled) throw new Error("No enabled menu action " + action);
+  await item.clicked();
+}
+
+export class PluginSettingTab { containerEl = new FakeElement(); hide(): void {} }
+export class AbstractInputSuggest {}

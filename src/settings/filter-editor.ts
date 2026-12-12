@@ -5,7 +5,7 @@ import type { FolderSuggestAttacher } from "./folder-path-suggest";
 export function renderFilters(parent: HTMLElement, owner: { filters?: Filters }, scope: Scope,
   rerender: () => void, folder: FolderSuggestAttacher): void {
   const group = owner.filters;
-  const header = new Setting(parent).setName(scope === "rule" ? "Note filters" : "Option filters");
+  const header = new Setting(parent).setName(scope === "rule" ? "Note filters" : "Option filters").setHeading();
   if (group?.conditions.length) {
     header.addDropdown(d => d.addOptions(modes).setValue(group.mode).onChange(value => { group.mode = value as Filters["mode"]; }));
   } else if (group) header.setDesc("Invalid filters. Add a condition to repair this configuration.");

@@ -1,3 +1,4 @@
+import { quickExport, report } from "./transfer/storage";
 import { migrateStyleDefaults } from "./settings/style-migration";
 import { getAllTags, MarkdownView, Notice, Plugin } from "obsidian";
 import { ConfigResolver } from "./config/config-resolver";
@@ -50,6 +51,11 @@ export default class PropertyPanelsPlugin extends Plugin {
     this.refreshScheduler = new RefreshScheduler(() => this.refreshNow());
     this.addSettingTab(new PropertyPanelsSettingTab(this.app, this));
     this.app.workspace.trigger("parse-style-settings");
+    this.addCommand({
+      id: "quick-export",
+      name: "Export settings with default profile",
+      callback: () => { void quickExport(this).catch(report); }
+    });
     this.addCommand({
       id: "copy-diagnostics",
       name: "Copy diagnostics",

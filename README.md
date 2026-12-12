@@ -151,7 +151,7 @@ If the open note has `categories: ["[[Development]]"]`, a candidate with `parent
 
 ### Note rules
 
-Open **Note rules → Edit → Rule settings → Edit**. Choose **Add filter** to combine folder, tag, wikilink, property, file name and path conditions. The same match modes apply to option filters.
+Open **Note rules**, select **Edit** next to a rule, then **Edit** beside its name. Choose **Add filter** to combine folder, tag, wikilink, property, file name and path conditions. The same match modes apply to option filters.
 
 - **All conditions** requires every condition to match.
 - **Any condition** requires at least one match.
@@ -188,11 +188,67 @@ Each field can span 1–12 columns. The span is clamped to the active panel widt
 - `Backspace` in an empty search field does not remove an existing chip.
 - Rating controls support arrow keys, `Home`, `End`, `Delete`, and `Backspace`.
 
-## Layout and field controls in 1.2
+## Import and export
+
+Open **Settings → Property Panels → Import and export**. Exports contain plugin configuration. They can include paths, property names, rule values, static options and profile names. Review JSON before sharing it. The plugin does not bundle notes, attachments, other plugins or Style Settings data.
+
+### Export settings and profiles
+
+- **Choose items** opens a one-time selection. Start with **Clear** to share just one panel. Select sections, default panels, entire rules or individual panels inside a rule. Use **Copy JSON** or **Save JSON**.
+- **New profile** saves a named selection. Choose it under **Default export profile** to use it for **Quick export** and the command **Property Panels: Export settings with default profile**. With no default profile, quick export creates a full backup.
+- Profiles read current settings on each export. **All default panels** and **All note rules** include future items. Individual selections track IDs. If a selected ID disappears, edit the profile and rebuild the selection with **Clear**. Profile definitions can be included as their own section.
+
+Use the checkboxes to choose what to transfer. A partial mark indicates an explicit subset. Checking the parent selects the whole collection, including future items in saved profiles. A rule selected through individual panels keeps its partial scope even if every current panel is selected. Search filters the visible rows only. Selecting a whole group, **Select all** and **Clear** also affect items hidden by search. Check the selection counts before sharing.
+
+Use the **⋯** menu next to a profile for **Edit**, **Duplicate** and **Delete**. Select **Full backup** in the default profile list to include all settings for quick export.
+
+### Choose where to save
+
+Open **Choose items** or a profile’s **Export** button, choose **Save to**, then select **Save JSON**. Changing the destination here applies to this export only. Use **Copy JSON** to skip file creation.
+
+| Save to | Behavior |
+| --- | --- |
+| Vault root | Create a timestamped JSON file at the top of the vault. This remains the initial default. |
+| Vault folder | Type part of an existing folder name, then choose the path from the suggestions. If the folder moves or disappears, the export stops. |
+| Computer · Save as… | On desktop, choose the file and location using the system dialog. Keep the .json extension. Cancelling leaves the selection open. If the dialog is unavailable, choose a vault location or copy JSON. |
+
+Use **Default export location → Change location** to set the starting choice and the destination for **Quick export** and its command. A computer destination opens a new dialog each time. The plugin remembers the destination mode and any vault folder only on this device for this vault. It does not include this preference in exported profiles or save an external file path. Vault files may sync to other devices.
+
+Import recovery always uses the plugin folder, regardless of your export location.
+
+### Import and recovery
+
+Choose **Import → Choose file**, **Read clipboard**, or paste JSON manually. The plugin accepts version 1 Property Panels settings exports and complete schema 2 data.json files. Choose **Preview** and narrow the selection if necessary.
+
+| Mode | Result |
+| --- | --- |
+| Merge | Keep current global settings and matching IDs. Add missing panels, rules, profiles and order entries. |
+| Overwrite | Apply selected global settings and update matching IDs. Keep unrelated entries. A whole rule replaces its existing panel list. |
+| Replace selected sections | Replace selected collections, including their membership. Selecting all default panels or all note rules can remove local entries absent from the file. Choosing individual entries keeps unrelated IDs. |
+| Replace all settings | Start with plugin defaults and import only the selected items. Omitted panels, rules and profiles are cleared. |
+
+Matching uses IDs within each scope. A panel-only update inside a matching rule retains its existing filters, priority, layout and other panels. For a missing rule, the exported rule configuration provides the context for the selected panels. Check **Replace** inheritance before importing into a new vault. A rule may intentionally use the same panel ID as a default panel to override it.
+
+Review the counts and the list of additions, changes and removals. Check path warnings, then enable **Apply these changes** and choose **Import**. Changing the selection or mode clears confirmation. A successful import stores one previous configuration in **before-import.json** in the plugin directory. **Restore backup** previews that configuration. Restoring replaces the recovery file with the settings from immediately before the restore. Keep a separate full export for long-term recovery. A backup verification failure cancels the import.
+
+### Copy a group or field between vaults
+
+1. Open a default or rule panel. In **Content**, use **⋯ → Copy to clipboard** on a group or field. **Duplicate** still copies in place.
+2. Open the target panel, including in another vault running this version. Choose **Paste** at the panel root or **+ → Paste** beside the target group.
+3. Use **Read clipboard** or paste manually, then choose **Paste**. The item is appended. Open **⋯** for **Move up**, **Move down** or **Move to…**.
+
+A copied group includes its nested fields, sizing, sources and filters. Every paste creates fresh field and group IDs and remaps references. Group nesting is limited to eight levels. Review source paths and property names in the target vault. Separate fields bound to the same property edit the same note value. Clipboard transfer requires a shared clipboard or manual transfer of the JSON text.
+
+## Layout and field controls
 
 ### Settings navigation
 
-The main settings page contains **Field defaults**, **Default panels**, **Note rules**, and **Panel display order**. Each configuration entry has its Open button on a separate left-aligned line; subpages place Back on its own left-aligned row above the title. Panel and Rule lists show summaries. Open a panel to manage its contents; select **Edit** on a field or group to open its settings. These dialogs edit a draft: **Done** saves, while **Cancel**, Escape, and closing the dialog discard it. Added items are inserted only after Done. Changes to the content list (move, copy, delete) save immediately.
+Start with **Panel configuration** for **Default panels**, **Note rules** and **Panel display order**. Use the native page navigation to return to the plugin settings. Inside a rule or panel, select the parent name to return one level. Open **Data management → Import and export** for transfers, recovery and profiles. Debug logging lives under **Advanced**.
+
+- Select **Edit** to manage a panel or rule. Select **Edit** beside its name to change its properties. Panel ID and CSS class are under **Advanced**.
+- Select the group name to show its children. The **+** menu adds fields, subgroups or pasted content.
+- The **⋯** menu contains secondary actions. Moving and duplicating items saves immediately. Deleting a panel, rule, group or field requires confirmation. Removing configuration leaves note values intact.
+- In edit dialogs, **Done** saves the draft. **Cancel**, Escape or closing the dialog discards it. Open **Layout** for field span and long-value options. Single-line entry controls appear only when single-line layout is active.
 
 ### Field defaults and long values
 
@@ -218,7 +274,7 @@ For a book card with a full-width title and a left cover:
 3. Inside it, add an Image field (height `0`) and a vertical information group.
 4. Add author, publisher, and other fields to the vertical group.
 
-For the second arrangement, put that horizontal group first and add another horizontal group containing two fields below it. Use **Move to…** to move existing fields/groups between containers, arrows to reorder siblings, and Copy to duplicate. Groups are collapsed until opened, and support up to eight nesting levels. In settings, each Group heading and its contents share one wrapper; the contents summary and child rows are indented together by 1.5rem per level on desktop and 1rem on narrow screens, with a subtle guide line that remains visible when collapsed. Narrow-container stacking activates below 480px. Flat panels continue using their existing column spans.
+For the second arrangement, put the horizontal group first and add another horizontal group containing two fields below it. Open **⋯** to move a field or group to a different parent, reorder siblings or duplicate an item. Groups support eight levels. Child rows appear on demand with a vertical guide and narrower indentation in small windows. Narrow-container stacking in notes activates below 480px. Flat panels continue using their existing column spans.
 
 ### Display order
 

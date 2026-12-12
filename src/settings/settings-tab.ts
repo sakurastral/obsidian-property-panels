@@ -1,5 +1,5 @@
-import { SettingsPages } from "./settings-pages";
-import { App, PluginSettingTab, type SettingDefinitionItem, type SettingDefinitionRender } from "obsidian";
+import { createPage, type PageKind } from "./page-host";
+import { App, PluginSettingTab, type SettingDefinitionItem, type SettingDefinitionPage } from "obsidian";
 import type PropertyPanelsPlugin from "../main";
 import { FolderPathSuggest } from "./folder-path-suggest";
 import { IconSuggest, type IconSuggestAttacher } from "./icon-suggest";
@@ -17,54 +17,26 @@ type PropertyPanelsSettingKey =
   | "fieldDefaults.multiSelectLayout" | "fieldDefaults.multiSelectEntry" | "fieldDefaults.longText" | "fieldDefaults.inputStyle";
 
 export class PropertyPanelsSettingTab extends PluginSettingTab {
-  private readonly pages: SettingsPages;
   private readonly folderSuggests = new Set<FolderPathSuggest>();
   private readonly iconSuggests = new Set<IconSuggest>();
   constructor(app: App, private readonly plugin: PropertyPanelsPlugin) {
     super(app, plugin);
     this.containerEl.addClass("property-panels-settings");
-    this.pages = new SettingsPages(plugin, this.containerEl, () => { this.closeSuggests(); this.update(); }, this.attachFolderSuggest, this.attachIconSuggest, () => this.closeSuggests());
   }
 
   getSettingDefinitions(): SettingDefinitionItem<PropertyPanelsSettingKey>[] {
-    if (this.pages.active) return [this.customDefinition("Panel editor", "", [], container => this.pages.render(container))];
 
     return [
       {
-        type: "group",
-        heading: "Behavior",
-        cls: "property-panels-editor-section",
-        items: [
-          {
-            name: "Text save delay",
-            desc: "Milliseconds to wait before saving text and textarea fields.",
-            aliases: ["debounce", "save interval"],
-            control: { type: "number", key: "behavior.textSaveDelay", min: 100, max: 5000, step: 100, defaultValue: 500 }
-          },
-          {
-            name: "Delete empty values",
-            desc: "Remove the frontmatter key when a field is cleared.",
-            aliases: ["frontmatter", "clear property"],
-            control: { type: "toggle", key: "behavior.deleteEmptyValues", defaultValue: false }
-          },
-          {
-            name: "Show in source mode",
-            desc: "Display panels in plain Markdown source mode. Live preview is not affected.",
-            aliases: ["source view", "live preview"],
-            control: { type: "toggle", key: "behavior.showInSourceView", defaultValue: false }
-          },
-          {
-            name: "Debug logging",
-            desc: "Log placement fallbacks to the developer console.",
-            aliases: ["diagnostics", "developer console"],
-            control: { type: "toggle", key: "behavior.debugLogging", defaultValue: false }
-          }
+        type: "group", heading: "Panel configuration", items: [
+          this.navigationDefinition("Default panels", "Manage fields, groups and positions.", "panels"),
+          this.navigationDefinition("Note rules", "Match notes by folder, tag, link or property.", "rules"),
+          this.navigationDefinition("Panel display order", "Arrange panels within each position.", "order")
         ]
       },
       {
         type: "group",
         heading: "Default layout",
-        cls: "property-panels-editor-section",
         items: [
           {
             name: "Columns",
@@ -96,20 +68,50 @@ export class PropertyPanelsSettingTab extends PluginSettingTab {
       {
         type: "group", heading: "Field defaults", items: [
           { name: "Multi-select layout", control: { type: "dropdown", key: "fieldDefaults.multiSelectLayout", options: { wrap: "Multiple lines", "single-line": "Single line" }, defaultValue: "wrap" } },
-          { name: "Single-line add control", control: { type: "dropdown", key: "fieldDefaults.multiSelectEntry", options: { search: "Always show search", button: "Expand with plus button" }, defaultValue: "button" } },
+          { name: "Single-line add control", visible: () => this.plugin.settings.fieldDefaults?.multiSelectLayout === "single-line", control: { type: "dropdown", key: "fieldDefaults.multiSelectEntry", options: { search: "Always show search", button: "Expand with plus button" }, defaultValue: "button" } },
           { name: "Long value display", control: { type: "dropdown", key: "fieldDefaults.longText", options: { wrap: "Wrap", truncate: "Truncate", scroll: "Single line, scroll" }, defaultValue: "wrap" } },
           { name: "Input style", control: { type: "dropdown", key: "fieldDefaults.inputStyle", options: { theme: "Theme", borderless: "Borderless" }, defaultValue: "theme" } }
         ]
       },
       {
         type: "group",
-        heading: "Panel configuration",
+        heading: "Behavior",
         items: [
-          this.navigationDefinition("Default panels", `${this.plugin.settings.defaultConfig.panels.length} panels`, "panels", ["fields", "properties", "icons"]),
-          this.navigationDefinition("Note rules", `${this.plugin.settings.rules.length} rules`, "rules", ["folder rule", "tag rule", "wikilink rule"]),
-          this.navigationDefinition("Panel display order", "Arrange default and rule panels together within each position.", "order", ["sort panels", "position"])
+          {
+            name: "Text save delay",
+            desc: "Milliseconds to wait before saving text and textarea fields.",
+            aliases: ["debounce", "save interval"],
+            control: { type: "number", key: "behavior.textSaveDelay", min: 100, max: 5000, step: 100, defaultValue: 500 }
+          },
+          {
+            name: "Delete empty values",
+            desc: "Remove the frontmatter key when a field is cleared.",
+            aliases: ["frontmatter", "clear property"],
+            control: { type: "toggle", key: "behavior.deleteEmptyValues", defaultValue: false }
+          },
+          {
+            name: "Show in source mode",
+            desc: "Display panels in plain Markdown source mode. Live preview is not affected.",
+            aliases: ["source view", "live preview"],
+            control: { type: "toggle", key: "behavior.showInSourceView", defaultValue: false }
+          }
         ]
-      }
+      },
+      {
+        type: "group", heading: "Data management", items: [
+          this.navigationDefinition("Import and export", "Manage JSON backups and export profiles.", "transfer")
+        ]
+      },
+      {
+        type: "group", heading: "Advanced", items: [
+          {
+            name: "Debug logging",
+            desc: "Log placement fallbacks to the developer console.",
+            aliases: ["diagnostics", "developer console"],
+            control: { type: "toggle", key: "behavior.debugLogging", defaultValue: false }
+          }
+        ]
+      },
     ];
   }
 
@@ -138,7 +140,8 @@ export class PropertyPanelsSettingTab extends PluginSettingTab {
       else if (key === "fieldDefaults.longText" && (value === "wrap" || value === "truncate" || value === "scroll")) defaults.longText = value;
       else if (key === "fieldDefaults.inputStyle" && (value === "theme" || value === "borderless")) defaults.inputStyle = value;
       else return;
-      await this.plugin.saveSettingsAndApply(); return;
+      await this.plugin.saveSettingsAndApply();
+      this.refreshDomState(); return;
     }
     const behavior = this.plugin.settings.behavior;
     const layout = this.plugin.settings.defaultConfig.layout;
@@ -187,29 +190,10 @@ export class PropertyPanelsSettingTab extends PluginSettingTab {
     else await this.plugin.saveSettingsAndApply();
   }
 
-  private navigationDefinition(name: string, desc: string, type: "panels" | "rules" | "order", aliases: string[]): SettingDefinitionRender {
+  private navigationDefinition(name: string, desc: string, type: PageKind): SettingDefinitionPage<PropertyPanelsSettingKey> {
     return {
-      name,
-      desc,
-      aliases,
-      render: setting => {
-        setting.settingEl.addClass("property-panels-navigation-row");
-        setting.addButton(button => button.setButtonText("Open →").onClick(() => this.pages.open({ type })));
-      }
-    };
-  }
-
-  private customDefinition(name: string, desc: string, aliases: string[], render: (container: HTMLElement) => void): SettingDefinitionRender {
-    return {
-      name,
-      desc,
-      aliases,
-      render: (setting) => {
-        setting.settingEl.empty();
-        setting.settingEl.addClass("property-panels-custom-setting-definition");
-        render(setting.settingEl);
-        return () => this.closeSuggests();
-      }
+      type: "page", name, desc,
+      page: () => createPage(this.plugin, type, name, this.attachFolderSuggest, this.attachIconSuggest, () => this.closeSuggests())
     };
   }
 

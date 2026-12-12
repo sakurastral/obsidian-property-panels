@@ -1,3 +1,4 @@
+import { displayName } from "./actions";
 import { renderFilters } from "./filter-editor";
 import { Setting } from "obsidian";
 import type PropertyPanelsPlugin from "../main";
@@ -45,9 +46,10 @@ export function renderFieldEditor(
   });
 }
 
-export function renderFieldForm(card: HTMLElement, field: PropertyFieldConfig, plugin: EditorPersistence, rerender: () => void, attachFolderSuggest: FolderSuggestAttacher, attachIconSuggest: IconSuggestAttacher): void {
+export function renderFieldForm(card: HTMLElement, field: PropertyFieldConfig, plugin: EditorPersistence, rerender: () => void, attachFolderSuggest: FolderSuggestAttacher, attachIconSuggest: IconSuggestAttacher, defaultLayout = "wrap"): void {
   const divider = field.type === "divider";
       const grid = card.createDiv({ cls: "property-panels-editor-grid" });
+      new Setting(grid).setName("General").setHeading();
       if (!divider && !(field.type === "title" && field.title?.source === "filename")) {
       new Setting(grid).setName("Property").addText((text) => text.setValue(field.property).setPlaceholder("Description").onChange(async (value) => {
         field.property = value.trim(); await plugin.saveSettings();
@@ -58,7 +60,7 @@ export function renderFieldForm(card: HTMLElement, field: PropertyFieldConfig, p
       }));
       }
       new Setting(grid).setName("Type").addDropdown((dropdown) => {
-      FIELD_TYPES.forEach((type) => { dropdown.addOption(type, type); });
+      FIELD_TYPES.forEach((type) => { dropdown.addOption(type, displayName(type)); });
       dropdown.setValue(field.type).onChange(async (value) => {
         const wasDivider = field.type === "divider";
         field.type = value as PropertyFieldType;
@@ -78,6 +80,7 @@ export function renderFieldForm(card: HTMLElement, field: PropertyFieldConfig, p
       });
       });
       if (!divider) {
+      new Setting(grid).setName("Appearance").setHeading();
       new Setting(grid).setName("Label display").addDropdown((dropdown) => dropdown
         .addOptions({ "icon-label": "Icon and label", visible: "Label only", "icon-only": "Icon only", hidden: "Hidden" })
         .setValue(field.labelDisplay).onChange(async (value) => { field.labelDisplay = value as PropertyFieldConfig["labelDisplay"]; await persist(plugin, rerender); }));
@@ -94,13 +97,18 @@ export function renderFieldForm(card: HTMLElement, field: PropertyFieldConfig, p
         });
       }
       }
-      new Setting(grid).setName("Visible").addToggle((toggle) => toggle.setValue(field.visible).onChange(async (value) => { field.visible = value; await plugin.saveSettings(); }));
+      if (!divider) new Setting(grid).setName("Input style").addDropdown(dropdown => dropdown.addOptions({ inherit: "Inherit default", theme: "Theme", borderless: "Borderless" }).setValue(field.inputStyle ?? "inherit").onChange(async value => { field.inputStyle = value as PropertyFieldConfig["inputStyle"] & string; await plugin.saveSettings(); }));
+      new Setting(grid).setName("Behavior").setHeading();
+      new Setting(grid).setName("Visible").addToggle((toggle) => toggle.setValue(field.visible).onChange(async (value) => { field.visible = value; await persist(plugin, rerender); }));
       if (!divider) {
-      new Setting(grid).setName("Show when empty").setDesc("Keep this field visible when its frontmatter value is empty.")
+      if (field.visible) new Setting(grid).setName("Show when empty").setDesc("Keep this field visible when its frontmatter value is empty.")
         .addToggle((toggle) => toggle.setValue(field.showWhenEmpty).onChange(async (value) => { field.showWhenEmpty = value; await plugin.saveSettings(); }));
       new Setting(grid).setName("Editable").addToggle((toggle) => toggle.setValue(field.editable).setDisabled(field.type === "readonly" || field.type === "link").onChange(async (value) => { field.editable = value; await plugin.saveSettings(); }));
       }
-      new Setting(grid)
+      const layout = grid.createEl("details", { cls: "property-panels-disclosure" });
+      layout.dataset.section = "field-layout";
+      layout.createEl("summary", { text: "Layout" });
+      new Setting(layout)
       .setName("Column span")
       .setDesc("Number of panel grid columns occupied. Limited by the panel's column count.")
       .addText((text) => {
@@ -117,7 +125,7 @@ export function renderFieldForm(card: HTMLElement, field: PropertyFieldConfig, p
         });
       });
       if (!divider) {
-      new Setting(grid).setName("Long value display").addDropdown((dropdown) => dropdown
+      new Setting(layout).setName("Long value display").addDropdown((dropdown) => dropdown
         .addOptions({ inherit: "Inherit default", wrap: "Wrap long words", truncate: "Truncate with ellipsis", scroll: "Single line, scroll" })
         .setValue(field.longText)
         .onChange(async (value) => {
@@ -131,17 +139,19 @@ export function renderFieldForm(card: HTMLElement, field: PropertyFieldConfig, p
         await plugin.saveSettingsAndApply();
       }));
       }
-      if (!divider) new Setting(grid).setName("Input style").addDropdown(dropdown => dropdown.addOptions({ inherit: "Inherit default", theme: "Theme", borderless: "Borderless" }).setValue(field.inputStyle ?? "inherit").onChange(async value => { field.inputStyle = value as PropertyFieldConfig["inputStyle"] & string; await plugin.saveSettings(); }));
       if (field.type === "multi-select") {
+        new Setting(grid).setName("Multi-select").setHeading();
         new Setting(grid).setName("Multi-select layout").addDropdown(dropdown => dropdown.addOptions({ inherit: "Inherit default", wrap: "Multiple lines", "single-line": "Single line" }).setValue(field.multiSelectLayout ?? "inherit").onChange(async value => { field.multiSelectLayout = value as "inherit" | "wrap" | "single-line"; await persist(plugin, rerender); }));
-        new Setting(grid).setName("Single-line add control").addDropdown(dropdown => dropdown.addOptions({ inherit: "Inherit default", search: "Always show search", button: "Expand with plus button" }).setValue(field.multiSelectEntry ?? "inherit").onChange(async value => { field.multiSelectEntry = value as "inherit" | "search" | "button"; await plugin.saveSettings(); }));
+        if ((field.multiSelectLayout === "inherit" || !field.multiSelectLayout ? defaultLayout : field.multiSelectLayout) === "single-line") new Setting(grid).setName("Single-line add control").addDropdown(dropdown => dropdown.addOptions({ inherit: "Inherit default", search: "Always show search", button: "Expand with plus button" }).setValue(field.multiSelectEntry ?? "inherit").onChange(async value => { field.multiSelectEntry = value as "inherit" | "search" | "button"; await plugin.saveSettings(); }));
       }
       if (field.type === "image") {
+        new Setting(grid).setName("Image").setHeading();
         field.image ??= { fit: "contain", height: 240 };
         new Setting(grid).setName("Image fit").addDropdown(dropdown => dropdown.addOptions({ contain: "Contain", cover: "Cover" }).setValue(field.image!.fit).onChange(async value => { field.image!.fit = value as "contain" | "cover"; await plugin.saveSettings(); }));
         numberSetting(grid, "Image height (0 follows group height)", field.image.height, async value => { field.image!.height = Math.max(0, Math.min(1200, value ?? 240)); await plugin.saveSettings(); });
       }
       if (field.type === "title") {
+        new Setting(grid).setName("Title").setHeading();
         field.title ??= { source: "property", level: 1 };
         new Setting(grid).setName("Title source").addDropdown(dropdown => dropdown.addOptions({ property: "Property", filename: "File name (renames note)" }).setValue(field.title!.source).onChange(async value => { field.title!.source = value as "property" | "filename"; await persist(plugin, rerender); }));
         new Setting(grid).setName("Heading size").addDropdown(dropdown => dropdown.addOptions({ "1": "H1", "2": "H2", "3": "H3", "4": "H4", "5": "H5", "6": "H6" }).setValue(String(field.title!.level)).onChange(async value => { field.title!.level = Number(value); await plugin.saveSettings(); }));
@@ -153,7 +163,7 @@ function renderTypeSettings(card: HTMLElement, field: PropertyFieldConfig, plugi
   if (field.type === "number") {
     field.number ??= {};
     const advanced = card.createDiv({ cls: "property-panels-editor-subsection" });
-    advanced.createEl("h6", { text: "Number settings" });
+    new Setting(advanced).setName("Number settings").setHeading();
     numberSetting(advanced, "Minimum", field.number.min, async (value) => { if (value === undefined) delete field.number?.min; else field.number!.min = value; await plugin.saveSettings(); });
     numberSetting(advanced, "Maximum", field.number.max, async (value) => { if (value === undefined) delete field.number?.max; else field.number!.max = value; await plugin.saveSettings(); });
     numberSetting(advanced, "Step", field.number.step, async (value) => { if (value === undefined) delete field.number?.step; else field.number!.step = value; await plugin.saveSettings(); });
@@ -162,7 +172,7 @@ function renderTypeSettings(card: HTMLElement, field: PropertyFieldConfig, plugi
     field.progress ??= { min: 0, max: 100, step: 1, display: "percent", showValue: true };
     const progress = field.progress;
     const advanced = card.createDiv({ cls: "property-panels-editor-subsection" });
-    advanced.createEl("h6", { text: "Progress settings" });
+    new Setting(advanced).setName("Progress settings").setHeading();
     numberSetting(advanced, "Minimum", progress.min, async (value) => { progress.min = value ?? 0; await plugin.saveSettings(); });
     numberSetting(advanced, "Maximum", progress.max, async (value) => { progress.max = value ?? 100; await plugin.saveSettings(); });
     numberSetting(advanced, "Step", progress.step, async (value) => { progress.step = value ?? 1; await plugin.saveSettings(); });
@@ -173,7 +183,7 @@ function renderTypeSettings(card: HTMLElement, field: PropertyFieldConfig, plugi
     field.rating ??= { max: 5, allowClear: true };
     const rating = field.rating;
     const advanced = card.createDiv({ cls: "property-panels-editor-subsection" });
-    advanced.createEl("h6", { text: "Rating settings" });
+    new Setting(advanced).setName("Rating settings").setHeading();
     numberSetting(advanced, "Maximum rating", rating.max, async (value) => { rating.max = Math.max(1, Math.round(value ?? 5)); await plugin.saveSettings(); });
     new Setting(advanced).setName("Allow clear").addToggle((toggle) => toggle.setValue(rating.allowClear).onChange(async (value) => { rating.allowClear = value; await plugin.saveSettings(); }));
   }
@@ -184,9 +194,9 @@ function renderOptionSource(card: HTMLElement, field: PropertyFieldConfig, plugi
   field.optionSource ??= sourceForType("static");
   const source = field.optionSource;
   const advanced = card.createDiv({ cls: "property-panels-editor-subsection" });
-  advanced.createEl("h6", { text: "Option source" });
+  new Setting(advanced).setName("Option source").setHeading();
   new Setting(advanced).setName("Source type").addDropdown((dropdown) => {
-    SOURCE_TYPES.forEach((type) => { dropdown.addOption(type, type); });
+    SOURCE_TYPES.forEach((type) => { dropdown.addOption(type, displayName(type)); });
     dropdown.setValue(source.type).onChange(async (value) => { field.optionSource = sourceForType(value as OptionSourceConfig["type"]); if (field.type === "title" && field.optionSource.type === "folder") field.optionSource.wikilink = false; await persist(plugin, rerender); });
   });
   if (field.type === "select") {

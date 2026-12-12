@@ -1,3 +1,4 @@
+import { storedProfiles } from "../transfer/scope";
 import { readFilters } from "../filters/filters";
 import type {
   BasePanelConfig, LabelDisplay, LayoutConfig, LongTextDisplay, PanelRule,
@@ -8,8 +9,8 @@ import type {
 import { normalizeContent } from "../layout/content-tree";
 import { DEFAULT_SETTINGS } from "./defaults";
 
-const FIELD_TYPES: PropertyFieldType[] = ["text", "textarea", "number", "toggle", "select", "multi-select", "date", "datetime", "progress", "rating", "readonly", "link", "divider", "image", "title"];
-const POSITIONS: PanelPosition[] = ["before-properties", "after-properties", "before-content", "after-content", "before-linked-mentions", "after-linked-mentions"];
+export const FIELD_TYPES: PropertyFieldType[] = ["text", "textarea", "number", "toggle", "select", "multi-select", "date", "datetime", "progress", "rating", "readonly", "link", "divider", "image", "title"];
+export const POSITIONS: PanelPosition[] = ["before-properties", "after-properties", "before-content", "after-content", "before-linked-mentions", "after-linked-mentions"];
 const LABELS: LabelDisplay[] = ["visible", "icon-label", "icon-only", "hidden"];
 const LONG_TEXT_DISPLAYS: LongTextDisplay[] = ["inherit", "wrap", "truncate", "scroll"];
 const DENSITIES: LayoutConfig["density"][] = ["compact", "normal", "comfortable"];
@@ -23,6 +24,7 @@ export function normalizeSettings(input: unknown): PluginSettings {
   const order = record(source.panelOrder);
   return {
     schemaVersion: 2,
+    ...storedProfiles(source.exportProfiles),
     fieldDefaults: {
       multiSelectLayout: enumValue(defaults.multiSelectLayout, ["wrap", "single-line"], "wrap"),
       multiSelectEntry: enumValue(defaults.multiSelectEntry, ["search", "button"], "button"),
@@ -49,7 +51,7 @@ function normalizeBaseConfig(input: unknown): BasePanelConfig {
   };
 }
 
-function normalizePanel(input: unknown): PanelConfig {
+export function normalizePanel(input: unknown): PanelConfig {
   const source = record(input);
   const rawLayout = source.layout;
   const cssClass = optionalString(source.cssClass);
