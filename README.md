@@ -210,9 +210,13 @@ Open **Choose items** or a profile’s **Export** button, choose **Save to**, th
 | --- | --- |
 | Vault root | Create a timestamped JSON file at the top of the vault. This remains the initial default. |
 | Vault folder | Type part of an existing folder name, then choose the path from the suggestions. If the folder moves or disappears, the export stops. |
-| Computer · Save as… | On desktop, choose the file and location using the system dialog. Keep the .json extension. Cancelling leaves the selection open. If the dialog is unavailable, choose a vault location or copy JSON. |
+| Plugin folder | Save a new timestamped JSON file in the plugin's installation folder. The dialog shows the actual path. |
 
-Use **Default export location → Change location** to set the starting choice and the destination for **Quick export** and its command. A computer destination opens a new dialog each time. The plugin remembers the destination mode and any vault folder only on this device for this vault. It does not include this preference in exported profiles or save an external file path. Vault files may sync to other devices.
+Use **Default export location → Change location** to set the starting choice and the destination for **Quick export** and its command. This preference is local to the device and vault and is excluded from export profiles. If you used **Computer** in 1.4.0, select a new default before using quick export. Until then, you can still choose a destination for an individual export or copy the JSON.
+
+**Plugin folder** uses the installed directory reported by Obsidian, for example `.obsidian/plugins/obsidian-property-panels/` for a development checkout or `.obsidian/plugins/property-panels/` for an installation by plugin ID. Custom configuration folders are supported. These folders may be hidden in file browsers. Export files have names starting with `Property Panels - ` and are separate from `data.json` and `before-import.json`.
+
+Vault files may sync to other devices. Uninstalling the plugin may delete its folder, including exports saved there. Keep long-term backups in a separate location.
 
 Import recovery always uses the plugin folder, regardless of your export location.
 
@@ -300,6 +304,9 @@ Color presets use official Obsidian CSS variables whenever possible, so the pane
 - Property edits are written with Obsidian's `FileManager.processFrontMatter()` API.
 - **Delete empty values** is disabled by default. When enabled, clearing a field removes that frontmatter key.
 - Diagnostics contain plugin state and counts only; note paths and property values are excluded.
+- Folder-based options filter the vault's Markdown file list. Image suggestions check vault file paths, and folder suggestions use the vault folder list.
+- Clipboard reads require **Read clipboard**. Copy actions and the diagnostics command write to the clipboard. You can paste JSON manually instead.
+- Exports use Obsidian's vault API. The import file picker reads the JSON file you select.
 - Plugin configuration is stored through Obsidian's standard plugin data API.
 
 Keep a current backup of your Vault before testing any plugin that writes frontmatter.
@@ -315,7 +322,7 @@ If a panel cannot find its requested insertion point, Property Panels uses a nea
 
 ## Configuration backup and diagnostics
 
-Plugin configuration is stored in `.obsidian/plugins/property-panels/data.json`. Disable the plugin before manually replacing this file, and keep a copy of your existing configuration if you want to restore it later.
+Plugin configuration is stored in `data.json` inside the installed plugin folder. Disable the plugin before manually replacing this file, and keep a copy of your existing configuration if you want to restore it later.
 
 Run **Property Panels: Copy diagnostics** from the command palette to copy a privacy-preserving report. The main settings page contains only behavior, layout, field defaults, and the three configuration navigation rows.
 

@@ -1,7 +1,6 @@
-feat(settings): streamline panel editing and configuration transfers
+fix(export): replace desktop Save As with vault-backed plugin folder exports
 
-- Open native settings pages and group editor controls by purpose
-- Use contextual menus and confirm deletions with impact counts
-- Copy fields and groups between panels, rules and vaults
-- Search export selections and manage named profiles and destinations
-- Preview selective imports and verify a recovery file before applying
+- Resolve the installed directory and require a new choice for old computer defaults.
+- Preserve vault exports, profiles and import recovery files.
+- Remove :has() selectors and include release notes in draft releases.
+- Prepare Property Panels 1.4.1.

@@ -4,7 +4,6 @@ import type PropertyPanelsPlugin from "../main";
 import { DraftModal } from "../settings/draft-modal";
 import type { FolderSuggestAttacher } from "../settings/folder-path-suggest";
 import { defaultDestination, destinationLabel, rememberDestination, renderDestination, saveExport } from "./destination";
-import type { SaveHost } from "./desktop-save";
 import { copyText, pasteText } from "./clipboard";
 import { changes, exportText, modes, parseSettings, planImport, warnings, type Mode } from "./configuration";
 import { everything, hasSelection, missingReferences, type ExportProfile, type Profiles } from "./scope";
@@ -96,17 +95,15 @@ export function renderTransfer(parent: HTMLElement, plugin: PropertyPanelsPlugin
   const location = defaultDestination(plugin.app);
   const exportDialog = (profile?: ExportProfile) => {
     const initial = { selection: (profile ?? active)?.selection ?? everything(), destination: location };
-    let host: SaveHost | undefined;
     new DraftModal(plugin.app, profile ? "Export · " + profile.name : "Export settings", initial, (body, draft, redraw) => {
-      host = body.ownerDocument?.defaultView as unknown as SaveHost | undefined;
-      renderDestination(body, draft.destination, redraw, folder);
+      renderDestination(plugin, body, draft.destination, redraw, folder);
       new Setting(body).setName("Output").setDesc("This location applies once. Paths and configured values may be private.")
         .addButton(b => b.setButtonText("Copy JSON").onClick(async () => {
           try { await copyText(plugin, body, exportText(settings, draft.selection)); } catch (error) { report(error); }
         }));
       selectionEditor(body, settings, draft.selection, redraw);
-    }, draft => saveExport(plugin.app, exportText(settings, draft.selection), profile?.name ?? "Settings",
-      draft.destination, host), cleanup, "Save JSON").open();
+    }, draft => saveExport(plugin, exportText(settings, draft.selection), profile?.name ?? "Settings",
+      draft.destination), cleanup, "Save JSON").open();
   };
   new Setting(parent).setName("Export").setHeading();
   new Setting(parent).setName("Default export profile").addDropdown(dropdown => {
@@ -118,11 +115,11 @@ export function renderTransfer(parent: HTMLElement, plugin: PropertyPanelsPlugin
   new Setting(parent).setName("Export settings").setDesc("Quick export · " + (active?.name ?? "Full backup"))
     .addButton(b => b.setButtonText("Choose items").onClick(() => exportDialog()))
     .addButton(b => b.setButtonText("Quick export").setCta().onClick(() => quickExport(plugin).catch(report)));
-  new Setting(parent).setName("Default export location").setDesc(destinationLabel(location))
+  new Setting(parent).setName("Default export location").setDesc(destinationLabel(plugin, location))
     .addButton(b => b.setButtonText("Change location").onClick(() => {
       new DraftModal(plugin.app, "Default export location", location, (body, draft, redraw) => {
         body.createEl("p", { text: "Used by quick export and the command palette. Saved only for this vault on this device." });
-        renderDestination(body, draft, redraw, folder);
+        renderDestination(plugin, body, draft, redraw, folder);
       }, async draft => {
         rememberDestination(plugin.app, draft);
         render();

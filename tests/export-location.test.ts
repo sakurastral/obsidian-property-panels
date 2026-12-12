@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { parseSettings } from "../src/transfer/configuration";
 import type { App } from "obsidian";
 import { button, control, FakeElement, Modal, Platform } from "./helpers/fake-obsidian";
 import type PropertyPanelsPlugin from "../src/main";
@@ -6,13 +7,19 @@ import { DEFAULT_SETTINGS } from "../src/settings/defaults";
 import { defaultDestination, rememberDestination, saveExport } from "../src/transfer/destination";
 import { quickExport } from "../src/transfer/storage";
 import { renderTransfer } from "../src/transfer/transfer-page";
-import { saveOnComputer, type SaveHost } from "../src/transfer/desktop-save";
 import { nothing } from "../src/transfer/scope";
 
 const folder = "Assets/設定備份";
-const computer = { kind: "computer", folder: "" } as const;
-function fixture() {
-  let local: unknown;
+const pluginFolder = { kind: "plugin", folder: "" } as const;
+const dir = ".custom/plugins/obsidian-property-panels";
+function fixture(initial?: string) {
+  let local: unknown = initial;
+  const disk = new Map<string, string>();
+  const directories = new Set([dir]);
+  const adapter = {
+    exists: async (path: string) => directories.has(path) || disk.has(path),
+    write: vi.fn(async (path: string, text: string) => { disk.set(path, text); })
+  };
   const paths: string[] = [];
   const files: string[] = [];
   const folders = new Set([folder]);
@@ -20,17 +27,18 @@ function fixture() {
     loadLocalStorage: () => local,
     saveLocalStorage: (_key: string, value: unknown) => { local = value; },
     vault: {
+      configDir: ".custom", adapter,
       getFolderByPath: (path: string) => folders.has(path) ? { path } : null,
       create: async (path: string, text: string) => { paths.push(path); files.push(text); }
     }
   } as unknown as App;
-  const plugin = { app, settings: structuredClone(DEFAULT_SETTINGS) } as unknown as PropertyPanelsPlugin;
+  const plugin = { app, manifest: { dir, id: "property-panels" }, settings: structuredClone(DEFAULT_SETTINGS) } as unknown as PropertyPanelsPlugin;
   const root = new FakeElement();
   const render = () => {
     root.empty();
     renderTransfer(root as unknown as HTMLElement, plugin, render, () => undefined, () => undefined);
   };
-  return { app, plugin, paths, files, folders, render, root };
+  return { disk, adapter, directories, app, plugin, paths, files, folders, render, root };
 }
 const last = () => Modal.opened.at(-1)!;
 
@@ -78,86 +86,90 @@ describe("Export locations", () => {
     expect(paths).toHaveLength(0);
   });
   it("rejects blank, missing, absolute and traversing folders", async () => {
-    const { app, paths } = fixture();
+    const { plugin, paths } = fixture();
     for (const path of ["", " ", "/", "Missing", "/tmp", "C:\\tmp", "Assets/../Private", "A\\..\\B"]) {
-      await expect(saveExport(app, "{}", "Test", { kind: "folder", folder: path })).rejects.toThrow();
+      await expect(saveExport(plugin, "{}", "Test", { kind: "folder", folder: path })).rejects.toThrow();
     }
     expect(paths).toHaveLength(0);
   });
-  it("does not offer desktop saving on mobile", async () => {
-    const { root, render, app } = fixture();
-    Platform.isDesktopApp = false;
+  it("offers the actual plugin directory on desktop and mobile for one-time exports", async () => {
+    const original = Platform.isDesktopApp;
     try {
-      render();
-      await button(root, "Choose items").clicked();
-      expect(control(last().contentEl, "Save to").options.computer).toBeUndefined();
-      await expect(saveExport(app, "{}", "Test", computer, {})).rejects.toThrow();
-    } finally { Platform.isDesktopApp = true; }
+      for (const desktop of [true, false]) {
+        Platform.isDesktopApp = desktop;
+        const { root, render, disk, paths, app } = fixture();
+        render();
+        await button(root, "Choose items").clicked();
+        const modal = last();
+        const select = control(modal.contentEl, "Save to");
+        expect(select.options.computer).toBeUndefined();
+        expect(select.options.plugin).toBe("Plugin folder");
+        await select.change("plugin");
+        await button(modal.contentEl, "Save JSON").clicked();
+        expect(modal.closed).toBe(true);
+        expect([...disk.keys()][0]).toMatch(/^\.custom\/plugins\/obsidian-property-panels\/Property Panels - Settings - [^/]+\.json$/);
+        expect(paths).toEqual([]);
+        expect(defaultDestination(app).kind).toBe("root");
+      }
+    } finally { Platform.isDesktopApp = original; }
   });
-});
-
-describe("Save As", () => {
-  it("writes UTF-8 JSON to the selected handle and closes the stream", async () => {
-    const { app, paths } = fixture();
-    const events: string[] = [];
-    const host: SaveHost = { showSaveFilePicker: async options => {
-      expect(options.suggestedName).toMatch(/\.json$/);
-      return { name: "設定.json", createWritable: async () => ({
-        write: async value => { events.push(value); }, close: async () => { events.push("closed"); },
-        abort: async () => { events.push("aborted"); }
-      }) };
-    } };
-    expect(await saveExport(app, '{"值":1}', "Test", computer, host)).toBe(true);
-    expect(events).toEqual(['{"值":1}', "closed"]);
+  it("never redirects an old computer preference until the user chooses a destination", async () => {
+    const { root, app, render, plugin, disk, paths } = fixture("computer");
+    await expect(quickExport(plugin)).rejects.toThrow("Choose a new default");
+    render();
+    await button(root, "Change location").clicked();
+    const modal = last();
+    await button(modal.contentEl, "Done").clicked();
+    expect(modal.closed).toBe(false);
     expect(paths).toHaveLength(0);
+    expect(disk.size).toBe(0);
+    await control(modal.contentEl, "Save to").change("plugin");
+    await button(modal.contentEl, "Done").clicked();
+    expect(defaultDestination(app)).toEqual(pluginFolder);
+    await quickExport(plugin);
+    expect(disk.size).toBe(1);
+    expect(parseSettings([...disk.values()][0]!).settings.behavior).toEqual(plugin.settings.behavior);
   });
-  it("keeps the selection open after cancelling without a second dialog or vault write", async () => {
-    const { root, render, paths } = fixture();
-    const load = vi.fn();
+  it("uses the configured directory and manifest ID when dir is absent", async () => {
+    const { plugin, disk, directories } = fixture("plugin");
+    delete plugin.manifest.dir;
+    directories.add(".custom/plugins/property-panels");
+    await quickExport(plugin);
+    expect([...disk.keys()][0]?.startsWith(".custom/plugins/property-panels/Property Panels - ")).toBe(true);
+  });
+  it("keeps repeated exports separate from settings and the recovery file", async () => {
+    const { plugin, disk } = fixture();
+    disk.set(dir + "/data.json", "original");
+    disk.set(dir + "/before-import.json", "recovery");
+    await Promise.all(["一", "二"].map(value => saveExport(plugin, value, "../A/B", pluginFolder)));
+    expect(disk.size).toBe(4);
+    expect(disk.get(dir + "/data.json")).toBe("original");
+    expect(disk.get(dir + "/before-import.json")).toBe("recovery");
+    expect([...disk.values()]).toEqual(expect.arrayContaining(["一", "二"]));
+    for (const path of disk.keys()) expect(path.slice(0, path.lastIndexOf("/"))).toBe(dir);
+  });
+  it("refuses to overwrite an existing export", async () => {
+    const { plugin, adapter } = fixture("plugin");
+    adapter.exists = async () => true;
+    await expect(quickExport(plugin)).rejects.toThrow("already exists");
+    expect(adapter.write).not.toHaveBeenCalled();
+  });
+  it("rejects invalid or missing plugin folders without a fallback write", async () => {
+    const { plugin, paths, adapter } = fixture("plugin");
+    for (const path of ["", "/tmp", "../plugins", "C:\\temp", "Missing"]) {
+      plugin.manifest.dir = path;
+      await expect(quickExport(plugin)).rejects.toThrow();
+    }
+    expect(adapter.write).not.toHaveBeenCalled();
+    expect(paths).toEqual([]);
+  });
+  it("keeps the dialog open after an adapter failure", async () => {
+    const { render, root, paths, adapter } = fixture("plugin");
+    adapter.write.mockRejectedValueOnce(new Error("Disk full"));
     render();
     await button(root, "Choose items").clicked();
-    const modal = last();
-    const host = { showSaveFilePicker: async () => { throw new DOMException("Cancelled", "AbortError"); }, require: load };
-    Object.assign(modal.contentEl, { ownerDocument: { defaultView: host } });
-    await control(modal.contentEl, "Save to").change("computer");
-    await button(modal.contentEl, "Save JSON").clicked();
-    expect(modal.closed).toBe(false);
-    expect(load).not.toHaveBeenCalled();
-    expect(paths).toHaveLength(0);
-    await control(modal.contentEl, "Save to").change("root");
-    await button(modal.contentEl, "Save JSON").clicked();
-    expect(paths).toHaveLength(1);
-  });
-  it("aborts on a write failure without opening the fallback dialog", async () => {
-    const abort = vi.fn(async () => undefined);
-    const load = vi.fn();
-    const host = { require: load, showSaveFilePicker: async () => ({
-      name: "settings.json", createWritable: async () => ({
-        write: async () => { throw new Error("Disk full"); }, close: async () => undefined, abort
-      })
-    }) };
-    await expect(saveOnComputer(host, "x.json", "{}")).rejects.toThrow();
-    expect(abort).toHaveBeenCalledTimes(1);
-    expect(load).not.toHaveBeenCalled();
-  });
-  it("uses only the selected desktop JSON path when the web picker is unavailable", async () => {
-    const writeFile = vi.fn(async () => undefined);
-    const result = { canceled: true, filePath: "D:\\Downloads\\test.json" };
-    const host: SaveHost = { require: name => name === "electron"
-      ? { remote: { dialog: { showSaveDialog: async () => result } } }
-      : { promises: { writeFile } } };
-    expect(await saveOnComputer(host, "x.json", "{}")).toBe(false);
-    expect(writeFile).not.toHaveBeenCalled();
-    result.canceled = false;
-    expect(await saveOnComputer(host, "x.json", "{}")).toBe(true);
-    expect(writeFile).toHaveBeenCalledWith(result.filePath, "{}", "utf8");
-    result.filePath = "note.md";
-    await expect(saveOnComputer(host, "x.json", "{}")).rejects.toThrow();
-    expect(writeFile).toHaveBeenCalledTimes(1);
-  });
-  it("reports an unavailable dialog without creating a vault file", async () => {
-    const { app, paths } = fixture();
-    await expect(saveExport(app, "{}", "Test", computer, {})).rejects.toThrow();
-    expect(paths).toHaveLength(0);
+    await button(last().contentEl, "Save JSON").clicked();
+    expect(last().closed).toBe(false);
+    expect(paths).toEqual([]);
   });
 });

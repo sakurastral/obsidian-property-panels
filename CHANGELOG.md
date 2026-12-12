@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.1
+
+- Replace desktop Save As with a plugin folder destination using the Obsidian vault adapter.
+- Show the installation path and require a new location for previous computer defaults before quick export.
+- Keep generated JSON exports out of version control in development vaults.
+- Remove two CSS `:has()` selectors from editor and narrow dialog layouts.
+- Include version-specific notes in GitHub draft releases.
+
 ## 1.4.0
 
 - Put panel configuration first and open top-level sections as native Obsidian settings pages.

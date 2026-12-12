@@ -23,3 +23,6 @@ data.json
 
 # Local import recovery file
 before-import.json
+
+# Local settings exports in the plugin folder
+/Property Panels - *.json

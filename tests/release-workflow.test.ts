@@ -18,6 +18,7 @@ describe("CI and release checks", () => {
     const boundary = release.findIndex(step => step.name === "Attest build provenance");
     const create = release.findIndex(step => step.name === "Create release");
     expect(boundary).toBeGreaterThan(0); expect(create).toBeGreaterThan(boundary);
+    expect(release[create]?.run).toContain('--notes-file "$notes"');
     const checks = release.slice(0, boundary).filter(step => commands.includes(step.run ?? ""));
     expect(checks.map(step => step.run)).toEqual(commands);
     checks.forEach(step => { expect(step["continue-on-error"]).toBeUndefined(); expect(step.if).toBeUndefined(); });

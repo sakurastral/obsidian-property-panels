@@ -22,6 +22,9 @@ export class DraftModal<T> extends Modal {
     this.setTitle(this.title);
     const form = this.contentEl.createDiv();
     this.renderForm(form, this.draft, this.render);
+    for (const input of form.querySelectorAll('input[type="text"], textarea')) {
+      input.closest(".setting-item-control")?.addClass("property-panels-text-control");
+    }
     for (const el of form.querySelectorAll<HTMLDetailsElement>("details[data-section]")) {
       if (opened.has(el.dataset.section)) el.open = true;
     }

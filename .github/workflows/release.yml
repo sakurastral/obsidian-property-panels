@@ -51,6 +51,12 @@ jobs:
               run: |
                   tag="${GITHUB_REF#refs/tags/}"
 
+                  notes="RELEASE-NOTES-$tag.md"
+                  args=(--generate-notes)
+                  if [[ -s "$notes" ]]; then
+                    args=(--notes-file "$notes")
+                  fi
                   gh release create "$tag" \
                     --title="$tag" \
+                    "${args[@]}" \
                     main.js manifest.json ${{ steps.styles.outputs.exists == 'true' && 'styles.css' || '' }}

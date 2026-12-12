@@ -1,7 +1,7 @@
 import { Notice } from "obsidian";
 import type PropertyPanelsPlugin from "../main";
 import type { PluginSettings } from "../types";
-import { defaultDestination, saveExport } from "./destination";
+import { defaultDestination, pluginDirectory, saveExport } from "./destination";
 import { exportText, parseSettings } from "./configuration";
 import { everything, type ExportProfile } from "./scope";
 
@@ -13,10 +13,10 @@ export function defaultProfile(settings: PluginSettings): ExportProfile | undefi
 }
 export async function quickExport(plugin: PropertyPanelsPlugin, profile = defaultProfile(plugin.settings)): Promise<void> {
   const text = exportText(plugin.settings, profile?.selection ?? everything());
-  await saveExport(plugin.app, text, profile?.name ?? "Full backup", defaultDestination(plugin.app));
+  await saveExport(plugin, text, profile?.name ?? "Full backup", defaultDestination(plugin.app));
 }
 function backupPath(plugin: PropertyPanelsPlugin): string {
-  return (plugin.manifest.dir ?? plugin.app.vault.configDir + "/plugins/" + plugin.manifest.id) + "/before-import.json";
+  return pluginDirectory(plugin) + "/before-import.json";
 }
 export async function readBackup(plugin: PropertyPanelsPlugin): Promise<string> {
   const adapter = plugin.app.vault.adapter;

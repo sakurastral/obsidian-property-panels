@@ -582,7 +582,7 @@ settings:
 */
 .property-panels-root { margin: var(--property-panels-panel-gap, 12px) 0; }
 /* Keep the native named text/backlinks tracks while allowing extra panel rows. */
-body .markdown-source-view .cm-scroller > .cm-sizer.has-backlinks[data-property-panels-grid]:has(> .property-panels-root) {
+body .markdown-source-view .cm-scroller > .cm-sizer.has-backlinks[data-property-panels-grid] {
   grid-template-rows: var(--property-panels-editor-grid-rows);
 }
 .property-panels-panel {
@@ -1042,7 +1042,7 @@ body .markdown-source-view .cm-scroller > .cm-sizer.has-backlinks[data-property-
   .property-panels-edit-modal .setting-item { flex-wrap: wrap; gap: var(--pp-gap); }
   :is(.property-panels-page-body, .property-panels-edit-modal) .setting-item-info { flex: 1 1 8rem; margin: 0; }
   :is(.property-panels-page-body, .property-panels-edit-modal) .setting-item-control { max-width: 100%; gap: var(--pp-gap); }
-  .property-panels-edit-modal .setting-item-control:has(input[type="text"], textarea) { flex: 1 1 100%; }
+  .property-panels-edit-modal .setting-item-control.property-panels-text-control { flex: 1 1 100%; }
   .property-panels-edit-modal .setting-item-control :is(input[type="text"], textarea) { width: 100%; }
   .property-panels-choice label { min-height: 2.5rem; }
   .property-panels-page .clickable-icon { min-height: 2rem; min-width: 2rem; }
