@@ -21,12 +21,13 @@ function fixture() {
     matchMode: "folder-only", value: "Book", inheritance: "extend", config: { panels: [createPanel("Author"), createPanel("Genre")] }
   };
   settings.rules = [rule];
-  const plugin = { app: {}, settings, saveSettingsAndApply: vi.fn(async () => undefined) } as unknown as PropertyPanelsPlugin;
+  const saveSettingsAndApply = vi.fn(async () => undefined);
+  const plugin = { app: {}, settings, saveSettingsAndApply } as unknown as PropertyPanelsPlugin;
   const tab = new PropertyPanelsSettingTab(plugin.app, plugin);
   const open = (name: string) => {
     for (const group of tab.getSettingDefinitions()) {
       if (!("type" in group) || group.type !== "group") continue;
-      for (const item of group.items) {
+      for (const item of group.items ?? []) {
         if ("type" in item && item.type === "page" && item.name === name && item.page) {
           const page = item.page();
           page.display();
@@ -36,7 +37,7 @@ function fixture() {
     }
     throw new Error("Missing page " + name);
   };
-  return { settings, panel, plugin, tab, open };
+  return { settings, panel, plugin, saveSettingsAndApply, tab, open };
 }
 describe("Settings UI", () => {
   it("starts with panel configuration and opens all four native pages", () => {
@@ -58,11 +59,11 @@ describe("Settings UI", () => {
     expect(button(page, "Add rule")).toBeDefined();
   });
   it("retains a panel if confirmation is cancelled or saving fails", async () => {
-    const { settings, plugin, open } = fixture();
+    const { settings, plugin, saveSettingsAndApply, open } = fixture();
     const page = open("Default panels");
     await menuAction(page, "Panel actions", "Delete");
     await button(last().contentEl, "Cancel").clicked();
-    expect(plugin.saveSettingsAndApply).not.toHaveBeenCalled();
+    expect(saveSettingsAndApply).not.toHaveBeenCalled();
     plugin.saveSettingsAndApply = async () => { throw new Error("Write failed"); };
     await menuAction(page, "Panel actions", "Delete");
     await button(last().contentEl, "Delete").clicked();

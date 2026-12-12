@@ -105,6 +105,9 @@ it("commits single choices only on confirmation and respects composition and dis
     key: name, nativeEvent: { isComposing }, preventDefault: () => undefined, stopPropagation: () => undefined
   });
   type("自訂"); key("Enter", true);
+  callback(render(), "onCompositionStart")(undefined);
+  key("Enter");
+  callback(render(), "onCompositionEnd")(undefined);
   expect(writes).toEqual([]);
   key("Enter"); type("取消"); key("Escape");
   expect(render().props.value).toBe("Saved");

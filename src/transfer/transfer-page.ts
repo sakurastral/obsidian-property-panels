@@ -42,7 +42,7 @@ function preview(plugin: PropertyPanelsPlugin, text: string, render: () => void,
     counts.createSpan({ text: (lines.length - added - removed) + " changed" });
     counts.createSpan({ text: removed + " removed", cls: removed ? "property-panels-remove" : "" });
     const summary = body.createDiv({ cls: "property-panels-transfer-preview" });
-    if (!lines.length) summary.createEl("p", { text: "No changes. To update matching IDs or defaults, choose Overwrite." });
+    if (!lines.length) summary.createEl("p", { text: "No changes. Choose overwrite to update matching items or defaults." });
     for (const line of lines) summary.createDiv({ text: line, cls: line.startsWith("Remove") ? "property-panels-remove" : line.startsWith("Add") ? "property-panels-add" : "" });
     for (const line of warnings(next, path => !!plugin.app.vault.getAbstractFileByPath(path))) {
       body.createDiv({ cls: "property-panels-caution", text: line });
@@ -79,9 +79,9 @@ export function renderTransfer(parent: HTMLElement, plugin: PropertyPanelsPlugin
     const initial: ExportProfile = profile ?? { id: crypto.randomUUID(), name: "", selection: everything() };
     new DraftModal(plugin.app, profile ? "Edit profile" : "New profile", initial, (body, draft, redraw) => {
       new Setting(body).setName("Profile name").addText(t => t.setValue(draft.name).onChange(v => { draft.name = v; }));
-      body.createEl("p", { text: "All includes future items. Individual selections track IDs. Each export reads the latest settings." });
+      body.createEl("p", { text: "Selecting all includes future items. Individual selections are tracked by identifier. Each export uses the latest settings." });
       if (missingReferences(settings, draft.selection).length) body.createEl("p", {
-        cls: "property-panels-caution", text: "Some selected IDs are missing. Use Clear or Select all to rebuild the selection."
+        cls: "property-panels-caution", text: "Some selected items are missing. Clear the selection or select all items again."
       });
       selectionEditor(body, settings, draft.selection, redraw);
     }, async draft => {
@@ -111,7 +111,7 @@ export function renderTransfer(parent: HTMLElement, plugin: PropertyPanelsPlugin
   new Setting(parent).setName("Export").setHeading();
   new Setting(parent).setName("Default export profile").addDropdown(dropdown => {
     dropdown.addOption("", "Full backup");
-    profiles.items.forEach(profile => dropdown.addOption(profile.id, profile.name));
+    for (const profile of profiles.items) dropdown.addOption(profile.id, profile.name);
     dropdown.setValue(active?.id ?? "").onChange(id =>
       persist(id ? { ...profiles, defaultId: id } : { items: profiles.items }).catch(error => { report(error); render(); }));
   });
@@ -121,7 +121,7 @@ export function renderTransfer(parent: HTMLElement, plugin: PropertyPanelsPlugin
   new Setting(parent).setName("Default export location").setDesc(destinationLabel(location))
     .addButton(b => b.setButtonText("Change location").onClick(() => {
       new DraftModal(plugin.app, "Default export location", location, (body, draft, redraw) => {
-        body.createEl("p", { text: "Used by Quick export and the command palette. Saved only for this vault on this device." });
+        body.createEl("p", { text: "Used by quick export and the command palette. Saved only for this vault on this device." });
         renderDestination(body, draft, redraw, folder);
       }, async draft => {
         rememberDestination(plugin.app, draft);

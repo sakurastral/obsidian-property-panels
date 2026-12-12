@@ -143,12 +143,13 @@ function storageFixture() {
   let disk = "";
   let exported = "";
   const adapter = { exists: async () => !!disk, read: async () => disk, write: async (_path: string, text: string) => { disk = text; } };
+  const saveData = vi.fn(async (_value: PluginSettings) => undefined);
   const plugin = {
-    manifest: { dir: ".obsidian/plugins/property-panels" },
+    manifest: { dir: ".test-config/plugins/property-panels" },
     app: { vault: { adapter, create: async (_path: string, text: string) => { exported = text; } } },
-    settings: fixture().settings, applySettings: vi.fn(), saveData: vi.fn(async (_value: PluginSettings) => undefined)
+    settings: fixture().settings, applySettings: vi.fn(), saveData
   } as unknown as PropertyPanelsPlugin;
-  return { plugin, adapter, exported: () => exported };
+  return { plugin, adapter, saveData, exported: () => exported };
 }
 describe("backup and quick export", () => {
   it("backs up before saving, can restore, and checks stale previews", async () => {
@@ -163,12 +164,12 @@ describe("backup and quick export", () => {
     expect(plugin.settings).toEqual(before);
   });
   it("leaves live settings alone when backup verification or persistence fails", async () => {
-    const { plugin, adapter } = storageFixture();
+    const { plugin, adapter, saveData } = storageFixture();
     const before = plugin.settings;
     const read = adapter.read;
     adapter.read = async () => "corrupt";
     await expect(applyImport(plugin, JSON.stringify(before), DEFAULT_SETTINGS)).rejects.toThrow();
-    expect(plugin.saveData).not.toHaveBeenCalled();
+    expect(saveData).not.toHaveBeenCalled();
     adapter.read = read;
     plugin.saveData = async () => { throw new Error("disk full"); };
     await expect(applyImport(plugin, JSON.stringify(before), DEFAULT_SETTINGS)).rejects.toThrow();

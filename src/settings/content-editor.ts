@@ -175,7 +175,7 @@ export function renderContentEditor(parent: HTMLElement, panel: PanelConfig, plu
             if (!options.length) { body.createEl("p", { text: "No other group is available at this depth." }); return; }
             new Setting(body).setName("Move to").addDropdown(d => {
               d.addOption("", "Choose destination");
-              options.forEach(target => d.addOption(target.id, target.label));
+              for (const target of options) d.addOption(target.id, target.label);
               d.onChange(value => { draft.id = value; });
             });
           }, async draft => {

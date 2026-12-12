@@ -44,7 +44,7 @@ export function renderDestination(body: HTMLElement, destination: Destination, r
   attach: FolderSuggestAttacher): void {
   new Setting(body).setName("Save to").addDropdown(d => {
     d.addOption("root", "Vault root").addOption("folder", "Vault folder");
-    if (Platform.isDesktopApp) d.addOption("computer", "Computer · Save as…");
+    if (Platform.isDesktopApp) d.addOption("computer", "Computer · save as…");
     d.setValue(destination.kind).onChange(value => {
       if (value !== "root" && value !== "folder" && value !== "computer") return;
       destination.kind = value;
@@ -52,9 +52,9 @@ export function renderDestination(body: HTMLElement, destination: Destination, r
     });
   });
   if (destination.kind === "folder") {
-    new Setting(body).setName("Vault folder").setDesc("Type to find an existing folder. Choose Vault root above for the top level.")
+    new Setting(body).setName("Vault folder").setDesc("Type to find an existing folder. Choose vault root above for the top level.")
       .addText(t => {
-        t.setPlaceholder("Backups/Property Panels").setValue(destination.folder).onChange(path => { destination.folder = path; });
+        t.setPlaceholder("Backups/exports").setValue(destination.folder).onChange(path => { destination.folder = path; });
         attach(t.inputEl, path => { destination.folder = path; });
       });
   }
@@ -68,7 +68,7 @@ export async function saveExport(app: App, text: string, name: string, destinati
     if (!Platform.isDesktopApp) throw new Error("Choose a vault folder on this device.");
     // Settings may live in a separate window. Keep the picker in the clicked window
     // and use the main desktop bridge only if the child has none.
-    const main = globalThis as unknown as SaveHost;
+    const main: SaveHost = typeof window === "undefined" ? {} : window;
     const view = host ?? (typeof activeWindow === "undefined" ? main : activeWindow as unknown as SaveHost);
     const desktop: SaveHost = {};
     if (view.showSaveFilePicker) desktop.showSaveFilePicker = view.showSaveFilePicker.bind(view);

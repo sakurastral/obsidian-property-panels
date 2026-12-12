@@ -16,7 +16,7 @@ it("filters folder metadata before removing duplicate basenames and reloads on c
   const source: OptionSourceConfig = { type: "folder", path: "", value: "basename", labelProperty: "label",
     recursive: true, sort: true, wikilink: false,
     filters: { mode: "all", conditions: [{ field: "property", property: "active", op: "is", value: "true" }] } };
-  const context = { file: {} as TFile };
+  const context = { file: new TFile() };
   expect(await service.load(source, context)).toEqual([{ value: "Course", label: "B/Course.md" }]);
   active = "A";
   service.invalidatePath("A/Course.md");
@@ -29,13 +29,13 @@ it("uses labels and values for non-folder sources without modifying the underlyi
   const options = [{ label: "Alpha", value: "1" }, { label: "Beta", value: "2" }];
   expect(await service.load({ type: "static", options, filters: { mode: "any", conditions: [
     { field: "label", op: "ends", value: "ta" }, { field: "value", op: "gt", value: "3" }
-  ] } }, { file: {} as TFile })).toEqual([options[1]]);
+  ] } }, { file: new TFile() })).toEqual([options[1]]);
   expect(options).toHaveLength(2);
 });
 
 it("shares one folder scan while isolating two notes and reacting to edits and clears", async () => {
-  const a = { path: "Notes/A.md" } as TFile;
-  const b = { path: "Notes/B.md" } as TFile;
+  const a = Object.assign(new TFile(), { path: "Notes/A.md" });
+  const b = Object.assign(new TFile(), { path: "Notes/B.md" });
   const notes: Record<string, Record<string, unknown>> = {
     "Notes/A.md": { categories: ["[[Area/Dev|開發]]"], sub: "[[Python]]" },
     "Notes/B.md": { categories: "[[Design]]" },
@@ -85,13 +85,13 @@ it("filters static values from the current note without treating a comma as a de
   const service = new OptionService({ metadataCache: { getFileCache: () => ({ frontmatter: properties }) } } as unknown as App);
   const source: OptionSourceConfig = { type: "static", options: ["A", "B", "A,B", "D"].map(value => ({ label: value, value })),
     filters: { mode: "all", conditions: [{ field: "value", op: "oneOf", currentProperty: "selected", value: "" }] } };
-  const result = await service.load(source, { file: { path: "A.md" } as TFile });
+  const result = await service.load(source, { file: Object.assign(new TFile(), { path: "A.md" }) });
   expect(result.map(x => x.value)).toEqual(["A,B", "D"]);
 });
 
 it("shares file-property and markdown reads across parent edits", async () => {
-  const optionsFile = Object.assign(Object.create(TFile.prototype) as TFile, { path: "Options.md" });
-  const note = { path: "Note.md" } as TFile;
+  const optionsFile = Object.assign(new TFile(), { path: "Options.md" });
+  const note = Object.assign(new TFile(), { path: "Note.md" });
   let category = "A";
   let reads = 0;
   const service = new OptionService({

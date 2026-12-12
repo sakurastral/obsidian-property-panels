@@ -30,13 +30,14 @@ export function SearchSelect({ id, items, current, editable, custom, status, err
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const composing = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const listId = id + "-options";
   const label = optionDisplayText(items.find(item => item.value === current)?.label ?? current);
   const visible = open && editable && status === "ready";
   const rows = visible ? choices(items, query, current, custom) : [];
   const index = Math.min(active, rows.length - 1);
-  const dismiss = () => { setOpen(false); setQuery(""); setActive(-1); };
+  const dismiss = () => { composing.current = false; setOpen(false); setQuery(""); setActive(-1); };
   useEffect(() => {
     if (open && root.current) return listenForOutsidePointer(root.current, dismiss);
   }, [open]);
@@ -54,8 +55,10 @@ export function SearchSelect({ id, items, current, editable, custom, status, err
       placeholder={status === "loading" ? "Loading…" : label || "Search…"} value={visible ? query : label}
       onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onBlur={dismiss}
       onChange={event => { setOpen(true); setActive(event.target.value.trim() ? 0 : -1); setQuery(event.target.value); }}
+      onCompositionStart={() => { composing.current = true; }}
+      onCompositionEnd={() => { composing.current = false; }}
       onKeyDown={event => {
-        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+        if (event.nativeEvent.isComposing || composing.current) return;
         if (event.key === "Tab") { dismiss(); return; }
         if (!["Enter", "Escape", "ArrowDown", "ArrowUp"].includes(event.key)) return;
         event.preventDefault(); event.stopPropagation();

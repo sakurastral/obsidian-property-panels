@@ -45,8 +45,8 @@ export function renderFilters(parent: HTMLElement, owner: { filters?: Filters },
     }
     if (c.currentProperty !== undefined) {
       new Setting(row).setName("Current note property")
-        .setDesc("Read this property from the open note. Use Is for an exact match with any list entry.")
-        .addText(t => t.setPlaceholder("categories").setValue(c.currentProperty ?? "").onChange(v => { c.currentProperty = v; }));
+        .setDesc("Read this property from the open note. An exact match with any list entry counts.")
+        .addText(t => t.setPlaceholder("Example: categories").setValue(c.currentProperty ?? "").onChange(v => { c.currentProperty = v; }));
     } else if (needsValue(c.op)) {
       const input = new Setting(row).setName("Match value");
       if (c.op === "oneOf" || c.op === "notOneOf") input.setDesc("Separate values with commas.");

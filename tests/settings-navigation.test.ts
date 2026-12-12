@@ -206,7 +206,7 @@ it("creates a partial export profile, previews a reset, requires confirmation an
   let disk = "";
   let exported = "";
   const plugin = {
-    settings, manifest: { dir: ".obsidian/plugins/property-panels" },
+    settings, manifest: { dir: ".test-config/plugins/property-panels" },
     app: { vault: {
       create: async (_path: string, value: string) => { exported = value; },
       adapter: { exists: async () => !!disk, read: async () => disk, write: async (_p: string, value: string) => { disk = value; } }

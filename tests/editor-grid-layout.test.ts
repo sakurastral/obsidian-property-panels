@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it } from "vitest";
+import { describe, it, vi } from "vitest";
 import type { MarkdownView } from "obsidian";
 import { EditorGridLayout, editorGridRows } from "../src/placement/editor-grid-layout";
 
@@ -59,15 +59,14 @@ describe("editor grid lifecycle", () => {
       removeAttribute: (name: string) => attributes.delete(name)
     };
     const view = { getMode: () => "source", containerEl: { querySelector: () => grid } } as unknown as MarkdownView;
-    const original = globalThis.ResizeObserver;
     let disconnected = false;
     let resize: (() => void) | undefined;
-    globalThis.ResizeObserver = class {
+    vi.stubGlobal("ResizeObserver", class {
       constructor(callback: () => void) { resize = callback; }
       observe(): void {}
       unobserve(): void {}
       disconnect(): void { disconnected = true; }
-    } as unknown as typeof ResizeObserver;
+    });
     try {
       const layout = new EditorGridLayout();
       layout.refresh(view);
@@ -89,7 +88,7 @@ describe("editor grid lifecycle", () => {
       assert.equal(variables.has(variable), false);
       assert.equal(attributes.has("data-property-panels-grid"), false);
     } finally {
-      globalThis.ResizeObserver = original;
+      vi.unstubAllGlobals();
     }
   });
 });
