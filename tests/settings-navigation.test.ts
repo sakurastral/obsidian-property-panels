@@ -1,6 +1,5 @@
 import { setTimeout } from "node:timers/promises";
 import { describe, expect, it, vi, beforeEach } from "vitest";
-vi.mock("obsidian", () => import("./helpers/fake-obsidian"));
 import { DraftModal } from "../src/settings/draft-modal";
 import { SettingsPages } from "../src/settings/settings-pages";
 import { renderContentEditor } from "../src/settings/content-editor";

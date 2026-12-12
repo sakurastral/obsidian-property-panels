@@ -8,7 +8,6 @@ import { selectionEditor } from "../src/transfer/selection-editor";
 import { renderContentEditor } from "../src/settings/content-editor";
 import type PropertyPanelsPlugin from "../src/main";
 import type { PanelRule } from "../src/types";
-vi.mock("obsidian", () => import("./helpers/fake-obsidian"));
 
 const last = () => Modal.opened.at(-1)!;
 function fixture() {

@@ -8,7 +8,6 @@ import { quickExport } from "../src/transfer/storage";
 import { renderTransfer } from "../src/transfer/transfer-page";
 import { saveOnComputer, type SaveHost } from "../src/transfer/desktop-save";
 import { nothing } from "../src/transfer/scope";
-vi.mock("obsidian", () => import("./helpers/fake-obsidian"));
 
 const folder = "Assets/設定備份";
 const computer = { kind: "computer", folder: "" } as const;

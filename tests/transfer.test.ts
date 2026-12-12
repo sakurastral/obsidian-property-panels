@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-vi.mock("obsidian", () => import("./helpers/fake-obsidian"));
 import { createField, DEFAULT_SETTINGS } from "../src/settings/defaults";
 import { createPanel } from "../src/settings/editor-utils";
 import { createGroup, contentFieldIds } from "../src/layout/content-tree";
