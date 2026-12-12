@@ -25,7 +25,7 @@ function fixture() {
   const tab = new PropertyPanelsSettingTab(plugin.app, plugin);
   const open = (name: string) => {
     for (const group of tab.getSettingDefinitions()) {
-      if (group.type !== "group") continue;
+      if (!("type" in group) || group.type !== "group") continue;
       for (const item of group.items) {
         if ("type" in item && item.type === "page" && item.name === name && item.page) {
           const page = item.page();
