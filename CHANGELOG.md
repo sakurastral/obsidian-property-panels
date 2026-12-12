@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+- Add optional search and custom input for single-select fields.
+- Add All, Any and None filters for note rules and option sources.
+- Support property, filename and path comparisons and refresh affected option lists.
+- Keep stored values when options are filtered and preserve existing single-rule behavior.
+- Scope the editor grid rows to the CodeMirror scroller.
+
 ## 1.2.3
 
 - Fixed a Live Preview regression introduced by 1.2.2 where clicking note links revealed Markdown syntax instead of opening them.

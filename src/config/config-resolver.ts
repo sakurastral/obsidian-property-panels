@@ -1,3 +1,4 @@
+import { matches, specificity } from "../filters/filters";
 import { orderPanels } from "./panel-order";
 import type { BasePanelConfig, LayoutConfig, PanelConfig, PanelRule, PluginSettings, ResolvedConfig, RuleMatchContext } from "../types";
 
@@ -14,6 +15,7 @@ export function matchesFolder(filePath: string, rule: PanelRule): boolean {
 }
 
 export function matchesRule(context: RuleMatchContext, rule: PanelRule): boolean {
+  if (rule.filters) return matches(rule.filters, context);
   if (rule.matchType === "folder") return matchesFolder(context.path, rule);
   if (rule.matchType === "tag") {
     const target = normalizeTag(rule.value);
@@ -59,12 +61,12 @@ export class ConfigResolver {
   }
 
   resolveContext(context: RuleMatchContext): ResolvedConfig {
-    const cacheKey = JSON.stringify([context.path, context.tags, context.links]);
+    const cacheKey = JSON.stringify([context.path, context.tags, context.links, context.properties]);
     const cached = this.cache.get(cacheKey);
     if (cached) return cached;
     const matching = this.settings.rules
       .filter((rule) => rule.enabled && matchesRule(context, rule))
-      .sort((a, b) => ruleDepth(a) - ruleDepth(b) || a.priority - b.priority);
+      .sort((a, b) => ruleDepth(a, context.path) - ruleDepth(b, context.path) || a.priority - b.priority);
     let result: BasePanelConfig = {
       layout: { ...this.settings.defaultConfig.layout },
       panels: this.settings.defaultConfig.panels.map((panel) => ({ ...panel, fields: [...panel.fields] }))
@@ -76,7 +78,7 @@ export class ConfigResolver {
   }
 }
 
-const ruleDepth = (rule: PanelRule): number => rule.matchType === "folder" ? depth(rule.value) : 0;
+const ruleDepth = (rule: PanelRule, path: string): number => rule.filters ? specificity(rule.filters, path) : rule.matchType === "folder" ? depth(rule.value) : 0;
 const normalizeTag = (value: string): string => value.trim().replace(/^#+/, "").toLocaleLowerCase();
 const normalizeWikiLink = (value: string): string => {
   const trimmed = value.trim();

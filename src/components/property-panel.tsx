@@ -1,3 +1,4 @@
+import { SearchSelect } from "./search-select";
 import { panelContent, groupColumns, visibleContent } from "../layout/content-tree";
 import { effectiveField } from "./field-display";
 import { DisplayControl } from "./display-control";
@@ -284,7 +285,7 @@ function OptionControl({ id, value, field, file, options, write }: ControlProps 
   const [items, setItems] = useState<OptionItem[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
-  const sourceKey = optionSourceKey(field.optionSource);
+  const sourceKey = optionSourceKey(field.optionSource) + ":" + (options.revision?.(field.optionSource) ?? 0);
   useEffect(() => {
     let active = true;
     setStatus("loading");
@@ -303,10 +304,12 @@ function OptionControl({ id, value, field, file, options, write }: ControlProps 
   const combined = uniqueOptions([...items, ...selected.map((item) => ({ value: item, label: item }))]);
   const selectedValue = selected[0] ?? "";
   if (field.type === "select") return <div className="property-panels-select-control">
+    {field.searchable || field.selectCustom ? <SearchSelect id={id} items={items} current={selectedValue}
+      editable={field.editable} custom={!!field.selectCustom} status={status} error={error} write={write} /> :
     <select id={id} value={selectedValue} disabled={!field.editable || status === "loading"} onChange={(event) => write(event.target.value || null)}>
       <option value="">{status === "loading" ? "Loading…" : status === "error" ? error : "—"}</option>
       {combined.map((item) => <option key={item.value} value={item.value}>{optionLabel(item)}</option>)}
-    </select>
+    </select>}
     {parseDisplayLink(selectedValue) && (
       <LinkedValue value={selectedValue} sourcePath={file.path} options={options} compact />
     )}

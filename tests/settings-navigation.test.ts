@@ -107,3 +107,21 @@ describe("draft-based settings navigation", () => {
   });
 
 });
+
+it("saves multiple note conditions together through the rule draft", async () => {
+  const settings = structuredClone(DEFAULT_SETTINGS);
+  const plugin = { settings, app: {}, saveSettingsAndApply: async () => undefined } as unknown as PropertyPanelsPlugin;
+  const parent = new FakeElement();
+  const pages = new SettingsPages(plugin, parent as unknown as HTMLElement, () => undefined, () => undefined, () => undefined, () => undefined);
+  pages.open({ type: "rules" });
+  pages.render(parent as unknown as HTMLElement);
+  await button(parent, "Add rule").clicked();
+  const form = currentModal().contentEl;
+  await control(form, "Match value").change("Knowledge");
+  await button(form, "Add filter").clicked();
+  await control(form, "Property name").change("status");
+  await settingsIn(form).filter(s => s.name === "Match value")[1]!.controls[0]!.change("Active");
+  expect(settings.rules).toHaveLength(0);
+  await button(form, "Done").clicked();
+  expect(settings.rules[0]?.filters?.conditions.map(c => c.value)).toEqual(["Knowledge", "Active"]);
+});

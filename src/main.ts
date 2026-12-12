@@ -65,10 +65,11 @@ export default class PropertyPanelsPlugin extends Plugin {
       this.options.invalidatePath(file.path);
       this.refresh();
     }));
-    this.registerEvent(this.app.vault.on("modify", (file) => this.options.invalidatePath(file.path)));
-    this.registerEvent(this.app.vault.on("create", (file) => this.options.invalidatePath(file.path)));
-    this.registerEvent(this.app.vault.on("delete", (file) => this.options.invalidatePath(file.path)));
-    this.registerEvent(this.app.metadataCache.on("changed", () => {
+    this.registerEvent(this.app.vault.on("modify", (file) => { this.options.invalidatePath(file.path); this.refresh(); }));
+    this.registerEvent(this.app.vault.on("create", (file) => { this.options.invalidatePath(file.path); this.refresh(); }));
+    this.registerEvent(this.app.vault.on("delete", (file) => { this.options.invalidatePath(file.path); this.refresh(); }));
+    this.registerEvent(this.app.metadataCache.on("changed", (file) => {
+      this.options.invalidatePath(file.path);
       this.configResolver.clear();
       this.refresh();
     }));
@@ -139,6 +140,6 @@ export default class PropertyPanelsPlugin extends Plugin {
     const cache = this.app.metadataCache.getCache(path);
     const tags = cache ? getAllTags(cache) ?? [] : [];
     const links = [...(cache?.links ?? []), ...(cache?.frontmatterLinks ?? [])].map((link) => link.link);
-    return { path, tags, links };
+    return { path, tags, links, properties: cache?.frontmatter ?? {} };
   }
 }

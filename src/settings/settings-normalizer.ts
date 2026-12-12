@@ -1,3 +1,4 @@
+import { readFilters } from "../filters/filters";
 import type {
   BasePanelConfig, LabelDisplay, LayoutConfig, LongTextDisplay, PanelRule,
   NumberConfig, OptionItem, OptionSourceConfig, PanelConfig, PanelPosition,
@@ -78,6 +79,10 @@ function normalizeField(input: unknown): PropertyFieldConfig {
   const supportsPlaceholder = type === "text" || type === "textarea";
   const placeholder = supportsPlaceholder ? optionalString(source.placeholder) : undefined;
   const optionSource = normalizeOptionSource(source.optionSource);
+  const filters = record(source.optionSource).filters;
+  if (optionSource && filters !== undefined) {
+    optionSource.filters = readFilters(filters, optionSource.type === "folder" ? "folder" : "option");
+  }
   const numberConfig = normalizeNumberConfig(source.number);
   const progress = normalizeProgress(source.progress);
   const rating = normalizeRating(source.rating);
@@ -100,6 +105,8 @@ function normalizeField(input: unknown): PropertyFieldConfig {
     ...(!divider ? { icon } : {}),
     ...(placeholder ? { placeholder } : {}),
     ...(typeof source.allowCustom === "boolean" ? { allowCustom: source.allowCustom } : {}),
+    ...(source.selectCustom === true ? { selectCustom: true } : {}),
+    ...(source.searchable === true ? { searchable: true } : {}),
     ...(optionSource ? { optionSource } : {}),
     ...(progress ? { progress } : {}),
     ...(rating ? { rating } : {}),
@@ -114,6 +121,7 @@ function normalizeRule(input: unknown): PanelRule {
   return {
     id: nonEmptyString(source.id, crypto.randomUUID()),
     name: nonEmptyString(source.name, "Unnamed rule"),
+    ...(source.filters !== undefined ? { filters: readFilters(source.filters, "rule") } : {}),
     matchType,
     value: matchType === "folder"
       ? normalizePath(string(source.value, legacyPath))

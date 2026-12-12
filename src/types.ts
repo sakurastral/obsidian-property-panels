@@ -1,3 +1,4 @@
+import type { Filters } from "./filters/filters";
 import type { TFile } from "obsidian";
 
 export type PanelPosition =
@@ -16,11 +17,11 @@ export type FolderMatchMode = "folder-only" | "folder-and-children";
 export type RuleMatchType = "folder" | "tag" | "wikilink";
 
 export interface OptionItem { value: string; label: string; icon?: string }
-export type OptionSourceConfig =
+export type OptionSourceConfig = { filters?: Filters } & (
   | { type: "static"; options: OptionItem[] }
   | { type: "file-property"; path: string; property: string }
   | { type: "markdown-list"; path: string; heading?: string }
-  | { type: "folder"; path: string; recursive: boolean; value: "path" | "basename"; wikilink: boolean; labelProperty?: string; exclude?: string[]; sort: boolean };
+  | { type: "folder"; path: string; recursive: boolean; value: "path" | "basename"; wikilink: boolean; labelProperty?: string; exclude?: string[]; sort: boolean });
 
 export interface ProgressConfig {
   min: number; max: number; step: number;
@@ -36,7 +37,7 @@ export interface PropertyFieldConfig {
   inputStyle?: "inherit" | "theme" | "borderless";
   image?: { fit: "contain" | "cover"; height: number; };
   title?: { source: "property" | "filename"; level: number; };
-  placeholder?: string; allowCustom?: boolean; optionSource?: OptionSourceConfig;
+  placeholder?: string; allowCustom?: boolean; selectCustom?: boolean; searchable?: boolean; optionSource?: OptionSourceConfig;
   progress?: ProgressConfig; rating?: RatingConfig; number?: NumberConfig;
 }
 export interface LayoutConfig {
@@ -53,11 +54,12 @@ export interface PanelConfig {
 export interface BasePanelConfig { panels: PanelConfig[]; layout: LayoutConfig }
 export interface RulePanelConfig { panels?: PanelConfig[]; layout?: Partial<LayoutConfig> }
 export interface PanelRule {
+  filters?: Filters;
   id: string; name: string; matchType: RuleMatchType; value: string; enabled: boolean;
   matchMode: FolderMatchMode; inheritance: "extend" | "replace";
   priority: number; config: RulePanelConfig;
 }
-export interface RuleMatchContext { path: string; tags: string[]; links: string[] }
+export interface RuleMatchContext { properties?: Record<string, unknown>; path: string; tags: string[]; links: string[] }
 export interface BehaviorSettings {
   textSaveDelay: number; deleteEmptyValues: boolean; showInSourceView: boolean; debugLogging: boolean;
 }

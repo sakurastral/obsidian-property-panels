@@ -21,7 +21,7 @@ Property Panels provides a visual settings editor for building compact metadata 
 - Edit text, textarea, number, toggle, select, multi-select, date, datetime, progress, rating, and link values.
 - Display readonly values and horizontal dividers alongside editable fields.
 - Build options from static lists, another note's frontmatter, a Markdown list, or notes in a Vault folder.
-- Apply different panels and layouts with folder, tag, or wikilink rules.
+- Apply different panels and layouts with compound note filters.
 - Arrange fields in responsive grids with per-field column spans and four label positions.
 - Use Obsidian icons in field labels and control whether the icon, label, both, or neither is shown.
 - Search Select and Multi-select options with fuzzy matching; reorder, copy, edit, or remove Multi-select values.
@@ -113,9 +113,29 @@ Select and Multi-select fields can load values from:
 
 Folder sources can store each note as its full path or basename, optionally formatted as a wikilink. Labels can come from a property in the matching note.
 
+### Search and custom values
+
+In **Edit field → Option source**, turn on **Enable search** to use a searchable Select. **Allow custom values** enables search automatically. Select an option or use the arrow keys and Enter. Escape and leaving the field discard unconfirmed text. Choose **Clear selection** to remove a value. Adding a custom value saves it to the current note only. Existing single selects keep their native dropdown by default.
+
+### Option filters
+
+Use **Option filters → Add filter** for Select, Multi-select or Title suggestions. All sources support Value and Label. A folder source also supports the candidate note’s file name (without extension), path, folder, tags, wikilinks and properties. For example, choose the folder Nexus/Categories and filter by property status **Is** Active. The filter reads the candidate note. Comparisons against a property of the currently open note are outside this version.
+
+Filtering changes suggestions only. Existing selections stay intact. Custom input remains possible when enabled. Remove all option filters to restore the full list.
+
 ### Note rules
 
-Rules match notes by folder, tag, or wikilink. Each rule can:
+Open **Note rules → Edit → Rule settings → Edit**. Choose **Add filter** to combine folder, tag, wikilink, property, file name and path conditions. The same match modes apply to option filters.
+
+- **All conditions** requires every condition to match.
+- **Any condition** requires at least one match.
+- **None of the conditions** requires zero matches.
+
+For a course panel, combine Folder **Is** Knowledge/Sources and Wikilink **Is** [[線上課程]] using All. A blank folder with subfolders enabled matches the entire vault. Remove or change this condition before using Any if you want a narrower match.
+
+Text comparisons ignore case. Folder paths and property keys are case sensitive. For lists, **Is** checks membership and **Is not** requires no matching entry. Use commas for **Is any of** and **Is none of**. Empty and missing properties count as empty. Numeric comparisons accept finite numeric values. The deepest matching positive folder condition determines specificity. None and rules without a matched positive folder have depth zero.
+
+Existing rules keep their single condition until edited. Back up data.json before editing if you may downgrade. Each rule can:
 
 - Extend the inherited panel configuration or replace it.
 - Override panel definitions and layout values.

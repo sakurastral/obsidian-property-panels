@@ -1,4 +1,5 @@
-import { normalizePath, TFile, type App } from "obsidian";
+import { matches } from "../filters/filters";
+import { getAllTags, normalizePath, TFile, type App } from "obsidian";
 import type { OptionContext, OptionItem, OptionSourceConfig } from "../types";
 import { fileBelongsToFolder, optionSourceDependsOnPath, optionSourceKey } from "./option-dependency";
 import { folderOptionValue } from "./folder-option-value";
@@ -11,12 +12,21 @@ const unique = (items: OptionItem[]): OptionItem[] => {
 export class OptionService {
   private readonly cache = new Map<string, { time: number; items: OptionItem[]; source: OptionSourceConfig }>();
   constructor(private readonly app: App) {}
-  clear(): void { this.cache.clear(); }
+  private readonly pending = new Map<string, { source: OptionSourceConfig; result: Promise<OptionItem[]> }>();
+  private readonly revisions = new Map<string, number>();
+  revision(source: OptionSourceConfig | undefined): number {
+    return this.revisions.get(optionSourceKey(source)) ?? 0;
+  }
+  clear(): void { this.cache.clear(); this.pending.clear(); this.revisions.clear(); }
   getCacheSize(): number { return this.cache.size; }
 
   invalidatePath(path: string): void {
-    for (const [key, cached] of this.cache) {
-      if (optionSourceDependsOnPath(cached.source, path)) this.cache.delete(key);
+    for (const [key, cached] of [...this.cache, ...this.pending]) {
+      if (optionSourceDependsOnPath(cached.source, path)) {
+        this.cache.delete(key);
+        this.pending.delete(key);
+        this.revisions.set(key, (this.revisions.get(key) ?? 0) + 1);
+      }
     }
   }
 
@@ -25,9 +35,25 @@ export class OptionService {
     const key = optionSourceKey(source);
     const cached = this.cache.get(key);
     if (cached && Date.now() - cached.time < 30_000) return cached.items;
-    const items = unique(await this.loadUncached(source, context));
-    this.cache.set(key, { time: Date.now(), items, source: structuredClone(source) });
-    return items;
+    const existing = this.pending.get(key);
+    if (existing) return existing.result;
+    this.cache.delete(key);
+    const result = this.filtered(source, context);
+    this.pending.set(key, { source: structuredClone(source), result });
+    try {
+      const items = await result;
+      if (this.pending.get(key)?.result === result) this.cache.set(key, { time: Date.now(), items, source: structuredClone(source) });
+      return items;
+    } finally {
+      if (this.pending.get(key)?.result === result) this.pending.delete(key);
+    }
+  }
+
+  private async filtered(source: OptionSourceConfig, context: OptionContext): Promise<OptionItem[]> {
+    const loaded = await this.loadUncached(source, context);
+    const filters = source.filters;
+    return unique(filters && source.type !== "folder" ? loaded.filter(item => matches(filters, item)) : loaded);
+
   }
 
   private async loadUncached(source: OptionSourceConfig, _context: OptionContext): Promise<OptionItem[]> {
@@ -36,15 +62,22 @@ export class OptionService {
       const excluded = new Set((source.exclude ?? []).map((path) => normalizePath(path)));
       const files = this.app.vault.getMarkdownFiles()
         .filter((file) => fileBelongsToFolder(file.path, source.path, source.recursive) && !excluded.has(normalizePath(file.path)));
-      const items = files.map((file) => {
-        const frontmatter: unknown = this.app.metadataCache.getFileCache(file)?.frontmatter;
+      const items = files.flatMap((file) => {
+        const cache = this.app.metadataCache.getFileCache(file);
+        const frontmatter: unknown = cache?.frontmatter;
         const labelValue = source.labelProperty && isRecord(frontmatter)
           ? frontmatter[source.labelProperty]
           : undefined;
-        return {
+        const item = {
           value: folderOptionValue(file.path, file.basename, source.value, source.wikilink),
           label: optionText(labelValue) ?? file.basename
         };
+        if (source.filters && !matches(source.filters, {
+          ...item, path: file.path, properties: cache?.frontmatter ?? {},
+          tags: cache ? getAllTags(cache) ?? [] : [],
+          links: [...(cache?.links ?? []), ...(cache?.frontmatterLinks ?? [])].map(link => link.link)
+        })) return [];
+        return [item];
       });
       return source.sort ? items.sort((a, b) => a.label.localeCompare(b.label)) : items;
     }

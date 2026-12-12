@@ -1,3 +1,4 @@
+import { SearchSelect } from "../src/components/search-select";
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("react", () => import("./helpers/react-hooks"));
 vi.mock("obsidian", () => ({ Keymap: {}, Menu: class {}, Notice: class {}, setIcon: () => undefined }));
@@ -86,4 +87,28 @@ describe("multi-select dismissal", () => {
     expect(ui.listeners.size).toBe(1);
     resetHooks(); expect(ui.listeners.size).toBe(0);
   });
+});
+
+
+it("commits single choices only on confirmation and respects composition and dismissal", () => {
+  resetHooks();
+  const writes: (string | null)[] = [];
+  const render = () => {
+    beginRender();
+    const output = SearchSelect({ id: "category", items: [{ label: "AI", value: "[[AI]]" }], current: "Saved",
+      status: "ready", editable: true, custom: true, error: "", write: v => writes.push(v) });
+    flushEffects();
+    return elements(output).find(el => el.type === "input")!;
+  };
+  const type = (value: string) => callback(render(), "onChange")({ target: { value } });
+  const key = (name: string, isComposing = false) => callback(render(), "onKeyDown")({
+    key: name, nativeEvent: { isComposing }, preventDefault: () => undefined, stopPropagation: () => undefined
+  });
+  type("自訂"); key("Enter", true);
+  expect(writes).toEqual([]);
+  key("Enter"); type("取消"); key("Escape");
+  expect(render().props.value).toBe("Saved");
+  type("ai"); key("Enter");
+  type("discard"); callback(render(), "onBlur")(undefined);
+  expect(writes).toEqual(["自訂", "[[AI]]"]);
 });

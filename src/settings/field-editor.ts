@@ -1,3 +1,4 @@
+import { renderFilters } from "./filter-editor";
 import { Setting } from "obsidian";
 import type PropertyPanelsPlugin from "../main";
 export type EditorPersistence = Pick<PropertyPanelsPlugin, "saveSettings" | "saveSettingsAndApply">;
@@ -188,6 +189,12 @@ function renderOptionSource(card: HTMLElement, field: PropertyFieldConfig, plugi
     SOURCE_TYPES.forEach((type) => { dropdown.addOption(type, type); });
     dropdown.setValue(source.type).onChange(async (value) => { field.optionSource = sourceForType(value as OptionSourceConfig["type"]); if (field.type === "title" && field.optionSource.type === "folder") field.optionSource.wikilink = false; await persist(plugin, rerender); });
   });
+  if (field.type === "select") {
+    new Setting(advanced).setName("Allow custom values").setDesc("Save typed values to this note only. Enables search.")
+      .addToggle(t => t.setValue(!!field.selectCustom).onChange(async value => { field.selectCustom = value; await persist(plugin, rerender); }));
+    new Setting(advanced).setName("Enable search").addToggle(t => t.setValue(!!field.searchable || !!field.selectCustom)
+      .setDisabled(!!field.selectCustom).onChange(async value => { field.searchable = value; await plugin.saveSettings(); }));
+  }
   if (field.type === "multi-select") {
     new Setting(advanced).setName("Allow custom values").addToggle((toggle) => toggle.setValue(field.allowCustom ?? true).onChange(async (value) => { field.allowCustom = value; await plugin.saveSettings(); }));
   }
@@ -232,6 +239,7 @@ function renderOptionSource(card: HTMLElement, field: PropertyFieldConfig, plugi
       }));
     }
   }
+  renderFilters(advanced, source, source.type === "folder" ? "folder" : "option", rerender, attachFolderSuggest);
 }
 
 function actionButton(parent: HTMLElement, text: string, label: string, disabled: boolean, action: () => Promise<void>, warning = false): void {

@@ -1,3 +1,4 @@
+import { validFilters } from "../filters/filters";
 import { Setting } from "obsidian";
 import type PropertyPanelsPlugin from "../main";
 import type { ContentGroup, ContentNode, PanelConfig } from "../types";
@@ -20,6 +21,7 @@ export function renderContentEditor(parent: HTMLElement, panel: PanelConfig, plu
       const persistence: EditorPersistence = { saveSettings: async () => undefined, saveSettingsAndApply: async () => undefined };
       renderFieldForm(container, draft, persistence, rerender, folder, icon);
     }, async draft => {
+      if (draft.optionSource?.filters && !validFilters(draft.optionSource.filters)) throw new Error("Complete every option filter before saving.");
       if (draft.type !== "divider" && !(draft.type === "title" && draft.title?.source === "filename") && !draft.property.trim()) throw new Error("Enter a property name.");
       if (!existing) { panel.content ??= panelContent(panel); panel.fields.push(draft); (nodes ?? panel.content).push({ kind: "field", fieldId: draft.id }); }
       else Object.assign(existing, draft);

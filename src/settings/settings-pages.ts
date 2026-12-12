@@ -1,3 +1,5 @@
+import { ruleFilters, summary, validFilters } from "../filters/filters";
+import { renderFilters } from "./filter-editor";
 import { Setting } from "obsidian";
 import type PropertyPanelsPlugin from "../main";
 import type { LayoutConfig, PanelConfig, PanelPosition, PanelRule } from "../types";
@@ -31,7 +33,7 @@ export class SettingsPages {
       if (route.type === "panels") this.panels(body, this.plugin.settings.defaultConfig.panels, render);
       if (route.type === "rules") this.rules(body, render);
       if (route.type === "rule") {
-        new Setting(body).setName("Rule settings").setDesc(`${route.rule.matchType}: ${route.rule.value || "/"} · ${route.rule.inheritance} · priority ${route.rule.priority}`).addButton(b => b.setButtonText("Edit").onClick(() => this.editRule(route.rule, render)));
+        new Setting(body).setName("Rule settings").setDesc(`${summary(route.rule)} · ${route.rule.inheritance} · priority ${route.rule.priority}`).addButton(b => b.setButtonText("Edit").onClick(() => this.editRule(route.rule, render)));
         route.rule.config.panels ??= [];
         this.panels(body, route.rule.config.panels, render);
       }
@@ -82,7 +84,7 @@ export class SettingsPages {
       this.editRule(rule, () => this.open({ type: "rule", rule }), true);
     }));
     this.plugin.settings.rules.forEach((rule, index, rules) => {
-      new Setting(parent).setName(rule.name).setDesc(`${rule.matchType}: ${rule.value || "/"} · ${rule.inheritance}${rule.enabled ? "" : " · disabled"}`)
+      new Setting(parent).setName(rule.name).setDesc(`${summary(rule)} · ${rule.inheritance}${rule.enabled ? "" : " · disabled"}`)
         .addButton(b => b.setButtonText("Edit").onClick(() => this.open({ type: "rule", rule })))
         .addExtraButton(b => b.setIcon("arrow-up").setTooltip("Move rule up").setDisabled(index === 0).onClick(() => { moveItem(rules, index, -1); void this.save(render); }))
         .addExtraButton(b => b.setIcon("arrow-down").setTooltip("Move rule down").setDisabled(index === rules.length - 1).onClick(() => { moveItem(rules, index, 1); void this.save(render); }))
@@ -94,13 +96,23 @@ export class SettingsPages {
     new DraftModal(this.plugin.app, add ? "Add rule" : "Rule settings", rule, (parent, draft, rerender) => {
       text(parent, "Name", draft.name, value => { draft.name = value; });
       toggle(parent, "Enabled", draft.enabled, value => { draft.enabled = value; });
-      new Setting(parent).setName("Filter by").addDropdown(d => d.addOptions({ folder: "Folder", tag: "Tag", wikilink: "Wikilink" }).setValue(draft.matchType).onChange(value => { draft.matchType = value as PanelRule["matchType"]; draft.value = ""; rerender(); }));
-      new Setting(parent).setName("Match value").addText(t => { t.setValue(draft.value).onChange(value => { draft.value = value; }); if (draft.matchType === "folder") this.folder(t.inputEl, value => { draft.value = value; }); });
-      if (draft.matchType === "folder") toggle(parent, "Include subfolders", draft.matchMode === "folder-and-children", value => { draft.matchMode = value ? "folder-and-children" : "folder-only"; });
+      draft.filters ??= ruleFilters(draft);
+      renderFilters(parent, draft, "rule", rerender, this.folder);
       new Setting(parent).setName("Inheritance").setDesc("Extend keeps inherited panels; matching panel identifiers override them. Replace uses only this rule's panels.").addDropdown(d => d.addOptions({ extend: "Extend", replace: "Replace" }).setValue(draft.inheritance).onChange(value => { draft.inheritance = value as PanelRule["inheritance"]; }));
       text(parent, "Priority", String(draft.priority), value => { if (Number.isFinite(Number(value))) draft.priority = Number(value); });
       layoutForm(parent, draft.config, rerender);
-    }, async draft => { Object.assign(rule, draft); if (add) this.plugin.settings.rules.push(rule); await this.save(render); }, this.cleanup).open();
+    }, async draft => {
+      if (!draft.filters || !validFilters(draft.filters)) throw new Error("Complete every note filter before saving.");
+      const first = draft.filters.conditions[0];
+      if (first && (first.field === "folder" || first.field === "tag" || first.field === "wikilink")) {
+        draft.matchType = first.field;
+        draft.value = first.value;
+        draft.matchMode = first.recursive === false ? "folder-only" : "folder-and-children";
+      }
+      Object.assign(rule, draft);
+      if (add) this.plugin.settings.rules.push(rule);
+      await this.save(render);
+    }, this.cleanup).open();
   }
   private order(parent: HTMLElement, render: () => void): void {
     parent.createEl("p", { text: "Drag panels within each position, or use the arrow buttons. Unmatched rules are skipped. Panels sharing an ID have one order entry." });
