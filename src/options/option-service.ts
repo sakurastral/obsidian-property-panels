@@ -1,8 +1,13 @@
-import { matches } from "../filters/filters";
+import { prepareFilters, propertyValues, type FilterContext } from "../filters/filters";
 import { getAllTags, normalizePath, TFile, type App } from "obsidian";
 import type { OptionContext, OptionItem, OptionSourceConfig } from "../types";
 import { fileBelongsToFolder, optionSourceDependsOnPath, optionSourceKey } from "./option-dependency";
 import { folderOptionValue } from "./folder-option-value";
+
+// The cache may contain candidates from multiple folders with the same basename.
+// Keep the file until filtering is complete, then return only public option data.
+type Candidate = OptionItem & { file?: TFile };
+const dynamic = (source: OptionSourceConfig) => source.filters?.conditions.some(c => c.currentProperty !== undefined);
 
 const unique = (items: OptionItem[]): OptionItem[] => {
   const seen = new Set<string>();
@@ -10,9 +15,9 @@ const unique = (items: OptionItem[]): OptionItem[] => {
 };
 
 export class OptionService {
-  private readonly cache = new Map<string, { time: number; items: OptionItem[]; source: OptionSourceConfig }>();
+  private readonly cache = new Map<string, { time: number; items: Candidate[]; source: OptionSourceConfig }>();
   constructor(private readonly app: App) {}
-  private readonly pending = new Map<string, { source: OptionSourceConfig; result: Promise<OptionItem[]> }>();
+  private readonly pending = new Map<string, { source: OptionSourceConfig; result: Promise<Candidate[]> }>();
   private readonly revisions = new Map<string, number>();
   revision(source: OptionSourceConfig | undefined): number {
     return this.revisions.get(optionSourceKey(source)) ?? 0;
@@ -30,15 +35,35 @@ export class OptionService {
     }
   }
 
+  /** Depend only on properties used by this field, even with two notes open. */
+  dependencyKey(source: OptionSourceConfig | undefined, file: TFile): string {
+    if (!source?.filters || !dynamic(source)) return "";
+    const properties = this.app.metadataCache.getFileCache(file)?.frontmatter;
+    return JSON.stringify([file.path, ...source.filters.conditions.flatMap(c =>
+      c.currentProperty === undefined ? [] : [propertyValues(properties, c.currentProperty)])]);
+  }
+
   async load(source: OptionSourceConfig | undefined, context: OptionContext): Promise<OptionItem[]> {
     if (!source) return [];
+    const candidates = await this.candidates(source);
+    if (!dynamic(source)) return candidates;
+    const cache = this.app.metadataCache;
+    return this.filter(source, candidates, {
+      path: context.file.path,
+      properties: cache.getFileCache(context.file)?.frontmatter ?? {},
+      resolveLink: (link, from) => cache.getFirstLinkpathDest(link, from)?.path
+    });
+  }
+
+  private async candidates(source: OptionSourceConfig): Promise<Candidate[]> {
     const key = optionSourceKey(source);
     const cached = this.cache.get(key);
     if (cached && Date.now() - cached.time < 30_000) return cached.items;
     const existing = this.pending.get(key);
     if (existing) return existing.result;
     this.cache.delete(key);
-    const result = this.filtered(source, context);
+    const result = this.loadUncached(source).then(items =>
+      dynamic(source) ? items : this.filter(source, items));
     this.pending.set(key, { source: structuredClone(source), result });
     try {
       const items = await result;
@@ -49,37 +74,44 @@ export class OptionService {
     }
   }
 
-  private async filtered(source: OptionSourceConfig, context: OptionContext): Promise<OptionItem[]> {
-    const loaded = await this.loadUncached(source, context);
+  private filter(source: OptionSourceConfig, candidates: Candidate[], context?: FilterContext): OptionItem[] {
     const filters = source.filters;
-    return unique(filters && source.type !== "folder" ? loaded.filter(item => matches(filters, item)) : loaded);
-
+    const accept = filters && prepareFilters(filters, context);
+    const needTags = filters?.conditions.some(c => c.field === "tag");
+    const needLinks = filters?.conditions.some(c => c.field === "wikilink");
+    const needProperties = filters?.conditions.some(c => c.field === "property");
+    const items: OptionItem[] = [];
+    for (const { file, ...item } of candidates) {
+      if (accept) {
+        const cache = file && (needTags || needLinks || needProperties) ? this.app.metadataCache.getFileCache(file) : undefined;
+        const target = file ? {
+          ...item, path: file.path, properties: cache?.frontmatter ?? {},
+          tags: needTags && cache ? getAllTags(cache) ?? [] : [],
+          links: needLinks ? [...(cache?.links ?? []), ...(cache?.frontmatterLinks ?? [])].map(link => link.link) : []
+        } : source.type === "markdown-list" || source.type === "file-property" ? { ...item, path: source.path } : item;
+        if (!accept(target)) continue;
+      }
+      items.push(item);
+    }
+    if (source.type === "folder" && source.sort) items.sort((a, b) => a.label.localeCompare(b.label));
+    return unique(items);
   }
 
-  private async loadUncached(source: OptionSourceConfig, _context: OptionContext): Promise<OptionItem[]> {
+  private async loadUncached(source: OptionSourceConfig): Promise<Candidate[]> {
     if (source.type === "static") return source.options;
     if (source.type === "folder") {
       const excluded = new Set((source.exclude ?? []).map((path) => normalizePath(path)));
       const files = this.app.vault.getMarkdownFiles()
         .filter((file) => fileBelongsToFolder(file.path, source.path, source.recursive) && !excluded.has(normalizePath(file.path)));
-      const items = files.flatMap((file) => {
-        const cache = this.app.metadataCache.getFileCache(file);
-        const frontmatter: unknown = cache?.frontmatter;
-        const labelValue = source.labelProperty && isRecord(frontmatter)
-          ? frontmatter[source.labelProperty]
-          : undefined;
-        const item = {
+      return files.map(file => {
+        const frontmatter: unknown = source.labelProperty ? this.app.metadataCache.getFileCache(file)?.frontmatter : undefined;
+        const labelValue = source.labelProperty && isRecord(frontmatter) ? frontmatter[source.labelProperty] : undefined;
+        return {
+          file,
           value: folderOptionValue(file.path, file.basename, source.value, source.wikilink),
           label: optionText(labelValue) ?? file.basename
         };
-        if (source.filters && !matches(source.filters, {
-          ...item, path: file.path, properties: cache?.frontmatter ?? {},
-          tags: cache ? getAllTags(cache) ?? [] : [],
-          links: [...(cache?.links ?? []), ...(cache?.frontmatterLinks ?? [])].map(link => link.link)
-        })) return [];
-        return [item];
       });
-      return source.sort ? items.sort((a, b) => a.label.localeCompare(b.label)) : items;
     }
     const abstract = this.app.vault.getAbstractFileByPath(normalizePath(source.path));
     if (!(abstract instanceof TFile)) throw new Error(`Option source file not found: ${source.path}`);

@@ -1,6 +1,6 @@
-feat: add searchable selects and compound filters for note rules and options
+feat(options): filter suggestions by current note properties
 
-- Keep existing single selects strict until custom values are enabled
-- Share All, Any and None conditions across rules and option sources
-- Refresh matching sources and retain stored values when options are filtered
-- Cover legacy rules, filter persistence, cache updates and IME interaction
+- Support dependent options for Select, Multi-select and Title
+- Share source reads while isolating filtered results per note
+- Preserve stored values and ignore stale responses after parent changes
+- Test list comparisons, links, empty parents and settings persistence

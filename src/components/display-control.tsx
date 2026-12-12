@@ -28,7 +28,8 @@ export function DisplayControl({ id, field, value, file, repository, options }: 
   const cancelled = useRef(false);
   const busy = useRef(false);
   const mounted = useRef(true);
-  const source = optionSourceKey(field.optionSource) + ":" + (options.revision?.(field.optionSource) ?? 0);
+  const source = optionSourceKey(field.optionSource) + ":" + (options.revision?.(field.optionSource) ?? 0)
+    + ":" + (options.dependencyKey?.(field.optionSource, file) ?? "");
   const src = image ? repository.imageSource(file, value) : undefined;
   const editorVisible = field.editable && (editing || (image && !src));
   const listId = `${id}-suggestions`;

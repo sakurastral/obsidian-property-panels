@@ -125,3 +125,28 @@ it("saves multiple note conditions together through the rule draft", async () =>
   await button(form, "Done").clicked();
   expect(settings.rules[0]?.filters?.conditions.map(c => c.value)).toEqual(["Knowledge", "Active"]);
 });
+
+it("switches option operands in Select, Multi-select and Title drafts", async () => {
+  for (const type of ["select", "multi-select", "title"] as const) {
+    const field = createField("subcategories", type);
+    const parent = new FakeElement();
+    const persistence = { saveSettings: async () => undefined, saveSettingsAndApply: async () => undefined };
+    const render = () => { parent.empty(); renderFieldForm(parent as unknown as HTMLElement, field, persistence, render, () => undefined, () => undefined); };
+    render();
+    await control(parent, "Source type").change("folder");
+    await button(parent, "Add filter").clicked();
+    await control(parent, "Property name").change("parent");
+    await control(parent, "Match value").change("Manual");
+    await control(parent, "Value source").change("current");
+    await control(parent, "Current note property").change("categories");
+    expect(field.optionSource?.filters?.conditions[0]).toMatchObject({ property: "parent", currentProperty: "categories" });
+    expect(settingsIn(parent).some(s => s.name === "Match value")).toBe(false);
+    await control(parent, "Value source").change("fixed");
+    expect(control(parent, "Match value").value).toBe("Manual");
+    expect(field.optionSource?.filters?.conditions[0]?.currentProperty).toBeUndefined();
+    await control(parent, "Value source").change("current");
+    await control(parent, "Operator").change("empty");
+    expect(field.optionSource?.filters?.conditions[0]?.currentProperty).toBeUndefined();
+    expect(settingsIn(parent).some(s => s.name === "Value source")).toBe(false);
+  }
+});

@@ -119,9 +119,35 @@ In **Edit field → Option source**, turn on **Enable search** to use a searchab
 
 ### Option filters
 
-Use **Option filters → Add filter** for Select, Multi-select or Title suggestions. All sources support Value and Label. A folder source also supports the candidate note’s file name (without extension), path, folder, tags, wikilinks and properties. For example, choose the folder Nexus/Categories and filter by property status **Is** Active. The filter reads the candidate note. Comparisons against a property of the currently open note are outside this version.
+Use **Option filters → Add filter** for Select, Multi-select or Title suggestions. All sources support Value and Label. A folder source also supports the candidate note’s file name (without extension), path, folder, tags, wikilinks and properties. For example, choose the folder Nexus/Categories and filter by property status **Is** Active. The filter reads the candidate note.
 
 Filtering changes suggestions only. Existing selections stay intact. Custom input remains possible when enabled. Remove all option filters to restore the full list.
+
+#### Dependent options (1.3.1)
+
+Use **Value source → Current note property** to read a filter value from the note containing the panel. Existing filters keep **Fixed value**. The choice appears on option filters that take a value. Note rules stay independent.
+
+For a subcategory field, use the following settings if each subcategory note lists its parent in the property `parent`.
+
+| Setting | Value |
+| --- | --- |
+| Field type | Select or Multi-select |
+| Source type | Folder |
+| Folder path | Nexus/Categories |
+| Include subfolders | On |
+| Filter | Property |
+| Property name | parent |
+| Operator | Is |
+| Value source | Current note property |
+| Current note property | categories |
+
+If the open note has `categories: ["[[Development]]"]`, a candidate with `parent: ["[[Development]]"]` appears. Changing the category updates the suggestions after Obsidian indexes the edit. To add a third level, configure the next field to read the stored subcategory property. Existing child selections remain until you change or clear them.
+
+- **Is** accepts any exact overlap between the two values or lists. **Is not** requires no overlap. Dynamic list entries containing commas remain intact. For partial text matching, use **Contains**.
+- Two resolvable wikilinks compared for equality use their destination files. Otherwise comparisons use normalized text. Use explicit paths for ambiguous names.
+- If the referenced property is missing or empty, **All** and **None** offer no candidates. With **Any**, another condition can still match. The numbers zero and the boolean false count as values.
+- Use the exact property key. The candidate property and the current note property may have different names. For Static, File property and Markdown list sources, compare Value or Label. Title suggestions use the same filters.
+- Filters limit suggestions. Disable **Allow custom values** if you want a restricted selection. Title still allows free text.
 
 ### Note rules
 

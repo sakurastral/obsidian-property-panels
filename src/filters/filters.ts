@@ -7,7 +7,7 @@ const equality = { is: "Is", not: "Is not" };
 const text = { ...equality, contains: "Contains", excludes: "Does not contain", starts: "Starts with", ends: "Ends with", oneOf: "Is any of", notOneOf: "Is none of", empty: "Is empty", filled: "Is not empty" };
 const operators = { ...text, gt: "Greater than", lt: "Less than" };
 export type Field = keyof typeof noteFields | keyof typeof optionFields;
-export type Condition = { field: Field; op: keyof typeof operators; value: string; property?: string; recursive?: boolean };
+export type Condition = { field: Field; op: keyof typeof operators; value: string; property?: string; currentProperty?: string; recursive?: boolean };
 export type Filters = { mode: keyof typeof modes; conditions: Condition[] };
 export type Scope = "rule" | "folder" | "option";
 type Target = Partial<RuleMatchContext> & { value?: string; label?: string };
@@ -23,7 +23,10 @@ export function readFilters(input: unknown, scope: Scope): Filters {
   for (const row of input.conditions as unknown[]) {
     if (!record(row) || typeof row.field !== "string" || !own(fieldsFor(scope), row.field) ||
         typeof row.op !== "string" || !own(operatorsFor(row.field as Field), row.op) || typeof row.value !== "string") return invalid;
+    if (row.currentProperty !== undefined && (scope === "rule" || typeof row.currentProperty !== "string" ||
+        !needsValue(row.op as Condition["op"]))) return invalid;
     conditions.push({ field: row.field as Field, op: row.op as Condition["op"], value: row.value,
+      ...(typeof row.currentProperty === "string" ? { currentProperty: row.currentProperty.trim() } : {}),
       ...(typeof row.property === "string" ? { property: row.property } : {}),
       ...(row.field === "folder" ? { recursive: row.recursive !== false } : {}) });
   }
@@ -51,19 +54,22 @@ const norm = (s: string, field: Field) => {
 export function validFilters(group: Filters): boolean {
   return group.conditions.length > 0 && group.conditions.every(c => {
     if (c.field === "property" && !c.property?.trim()) return false;
+    if (c.currentProperty !== undefined) return needsValue(c.op) && !!c.currentProperty.trim();
     if (c.field === "folder" || !needsValue(c.op)) return true;
     if (c.op === "oneOf" || c.op === "notOneOf") return c.value.split(",").some(s => norm(s, c.field));
     return !!norm(c.value, c.field) && (!(c.op === "gt" || c.op === "lt") || Number.isFinite(Number(c.value)));
   });
 }
+export function propertyValues(properties: Record<string, unknown> | undefined, name: string): string[] {
+  const key = name.trim();
+  const raw = properties && own(properties, key) ? properties[key] : undefined;
+  const entries: unknown[] = Array.isArray(raw) ? raw : [raw];
+  return entries.flatMap(v => typeof v === "string" || typeof v === "boolean" || typeof v === "number" ? [String(v).trim()] : []).filter(Boolean);
+}
+
 function values(c: Condition, target: Target): string[] {
   switch (c.field) {
-    case "property": {
-      const key = c.property?.trim() ?? "";
-      const raw = target.properties && own(target.properties, key) ? target.properties[key] : undefined;
-      return (Array.isArray(raw) ? raw as unknown[] : [raw]).flatMap(v =>
-        typeof v === "string" || typeof v === "boolean" || typeof v === "number" ? [String(v)] : []);
-    }
+    case "property": return propertyValues(target.properties, c.property ?? "");
     case "tag": return target.tags ?? [];
     case "wikilink": return target.links ?? [];
     case "filename": return [(target.path?.split("/").pop() ?? "").replace(/\.md$/i, "")];
@@ -76,29 +82,74 @@ function inFolder(c: Condition, path: string): boolean {
   const root = pathOf(c.value);
   return folder === root || (c.recursive !== false && (!root || folder.startsWith(root + "/")));
 }
-function check(c: Condition, target: Target): boolean {
-  if (c.field === "folder") return inFolder(c, target.path ?? "") === (c.op === "is");
-  const items = values(c, target).map(v => norm(v, c.field)).filter(Boolean);
-  const q = norm(c.value, c.field);
-  switch (c.op) {
-    case "is": return items.includes(q);
-    case "not": return !items.includes(q);
-    case "contains": return items.some(s => s.includes(q));
-    case "excludes": return !items.some(s => s.includes(q));
-    case "starts": return items.some(s => s.startsWith(q));
-    case "ends": return items.some(s => s.endsWith(q));
-    case "empty": return !items.length;
-    case "filled": return !!items.length;
-    case "oneOf":
-    case "notOneOf": return c.value.split(",").some(v => items.includes(norm(v, c.field))) === (c.op === "oneOf");
-    case "gt": return items.some(s => Number.isFinite(Number(s)) && Number(s) > Number(q));
-    case "lt": return items.some(s => Number.isFinite(Number(s)) && Number(s) < Number(q));
-  }
+type Predicate = (target: Target) => boolean;
+type ResolveLink = (link: string, from: string) => string | undefined;
+export interface FilterContext {
+  path: string;
+  properties: Record<string, unknown>;
+  resolveLink?: ResolveLink;
 }
+
+// Resolve equality between two links in their respective source notes.
+// Plain text stays comparable with a wikilink by its unaliased target.
+function linkPath(raw: string, from: string, resolve?: ResolveLink): string | undefined {
+  if (!resolve || !raw.startsWith("[[") || !raw.endsWith("]]")) return undefined;
+  const link = raw.slice(2, -2).split(/[|#]/, 1)[0]?.trim();
+  return link ? resolve(link, from) : undefined;
+}
+
+function prepareCondition(c: Condition, context?: FilterContext): Predicate | undefined {
+  const dynamic = c.currentProperty !== undefined;
+  const equalityOp = c.op === "is" || c.op === "not" || c.op === "oneOf" || c.op === "notOneOf";
+  const negative = c.op === "not" || c.op === "notOneOf" || c.op === "excludes";
+  // Only literal multi-value inputs use commas as delimiters.
+  const raw = c.currentProperty !== undefined ? propertyValues(context?.properties, c.currentProperty)
+    : c.op === "oneOf" || c.op === "notOneOf" ? c.value.split(",") : [c.value];
+  if (c.field === "folder") {
+    if (!raw.length) return undefined;
+    return target => raw.some(value => inFolder({ ...c, value }, target.path ?? "")) !== negative;
+  }
+  const normalize = (s: string) => norm(s, dynamic && s.trim().startsWith("[[") ? "wikilink" : c.field);
+  const queries = raw.map(value => ({
+    text: normalize(value),
+    path: dynamic && equalityOp && context ? linkPath(value, context.path, context.resolveLink) : undefined
+  })).filter(q => q.text && (!(c.op === "gt" || c.op === "lt") || Number.isFinite(Number(q.text))));
+  if (needsValue(c.op) && !queries.length) return undefined;
+  return target => {
+    const items = values(c, target);
+    if (!needsValue(c.op)) return items.some(s => !!normalize(s)) === (c.op === "filled");
+    const hit = items.some(value => {
+      const text = normalize(value);
+      if (!text) return false;
+      const path = dynamic && equalityOp && context ? linkPath(value, target.path ?? context.path, context.resolveLink) : undefined;
+      return queries.some(q => {
+        switch (c.op) {
+          case "is": case "not": case "oneOf": case "notOneOf":
+            return path && q.path ? path === q.path : text === q.text;
+          case "contains": case "excludes": return text.includes(q.text);
+          case "starts": return text.startsWith(q.text);
+          case "ends": return text.endsWith(q.text);
+          case "gt": return Number.isFinite(Number(text)) && Number(text) > Number(q.text);
+          case "lt": return Number.isFinite(Number(text)) && Number(text) < Number(q.text);
+          default: return false;
+        }
+      });
+    });
+    return hit !== negative;
+  };
+}
+
+export function prepareFilters(group: Filters, context?: FilterContext): Predicate {
+  if (!validFilters(group)) return () => false;
+  const checks = group.conditions.map(c => prepareCondition(c, context));
+  // A missing parent cannot turn a negative filter into an unrestricted list.
+  if (group.mode !== "any" && checks.includes(undefined)) return () => false;
+  if (group.mode === "all") return target => checks.every(check => check?.(target));
+  return target => checks.some(check => check?.(target)) === (group.mode === "any");
+}
+
 export function matches(group: Filters, target: Target): boolean {
-  if (!validFilters(group)) return false;
-  if (group.mode === "all") return group.conditions.every(c => check(c, target));
-  return group.conditions.some(c => check(c, target)) === (group.mode === "any");
+  return prepareFilters(group)(target);
 }
 export function specificity(group: Filters, path: string): number {
   if (group.mode === "none") return 0;

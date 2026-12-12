@@ -2,7 +2,7 @@ import { SearchSelect } from "../src/components/search-select";
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("react", () => import("./helpers/react-hooks"));
 vi.mock("obsidian", () => ({ Keymap: {}, Menu: class {}, Notice: class {}, setIcon: () => undefined }));
-import { MultiSelect } from "../src/components/property-panel";
+import { MultiSelect, OptionControl } from "../src/components/property-panel";
 import { beginRender, flushEffects, resetHooks } from "./helpers/react-hooks";
 import { createField } from "../src/settings/defaults";
 
@@ -111,4 +111,39 @@ it("commits single choices only on confirmation and respects composition and dis
   type("ai"); key("Enter");
   type("discard"); callback(render(), "onBlur")(undefined);
   expect(writes).toEqual(["自訂", "[[AI]]"]);
+});
+
+it("ignores a late response after the parent changes and keeps a filtered selection without writing", async () => {
+  resetHooks();
+  type Items = { value: string; label: string }[];
+  const requests: Array<(items: Items) => void> = [];
+  let parent = "A";
+  const writes: unknown[] = [];
+  const field = createField("child", "select");
+  field.optionSource = { type: "static", options: [], filters: { mode: "all", conditions: [
+    { field: "label", op: "starts", value: "", currentProperty: "parent" }
+  ] } };
+  const props = {
+    field, file: { path: "Note.md" }, id: "child", value: "Stored", revision: 0, saveDelay: 0,
+    repository: {}, write: (v: unknown) => writes.push(v),
+    options: { dependencyKey: () => parent, load: () => new Promise<Items>(resolve => requests.push(resolve)) }
+  } as unknown as Parameters<typeof OptionControl>[0];
+  const render = () => {
+    beginRender();
+    const result = elements(OptionControl(props));
+    flushEffects();
+    return result.filter(e => e.type === "option");
+  };
+  render();
+  parent = "B";
+  render();
+  requests[1]!([{ value: "B", label: "Second" }]);
+  await Promise.resolve();
+  requests[0]!([{ value: "A", label: "First" }]);
+  await Promise.resolve();
+  const rows = render();
+  expect(rows.map(row => row.props.value)).toEqual(["", "Stored", "B"]);
+  expect(rows[1]?.props.hidden).toBe(true);
+  expect(requests).toHaveLength(2);
+  expect(writes).toEqual([]);
 });

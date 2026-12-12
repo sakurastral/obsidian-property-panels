@@ -28,8 +28,26 @@ export function renderFilters(parent: HTMLElement, owner: { filters?: Filters },
         rerender();
       }));
     if (c.field === "property") new Setting(row).setName("Property name").addText(t => t.setValue(c.property ?? "").onChange(v => { c.property = v; }));
-    new Setting(row).setName("Operator").addDropdown(d => d.addOptions(operatorsFor(c.field)).setValue(c.op).onChange(v => { c.op = v as Condition["op"]; rerender(); }));
-    if (needsValue(c.op)) {
+    new Setting(row).setName("Operator").addDropdown(d => d.addOptions(operatorsFor(c.field)).setValue(c.op).onChange(v => {
+      c.op = v as Condition["op"];
+      if (!needsValue(c.op)) delete c.currentProperty;
+      rerender();
+    }));
+    if (scope !== "rule" && needsValue(c.op)) {
+      new Setting(row).setName("Value source").addDropdown(d => d
+        .addOptions({ fixed: "Fixed value", current: "Current note property" })
+        .setValue(c.currentProperty === undefined ? "fixed" : "current")
+        .onChange(v => {
+          if (v === "current") c.currentProperty = "";
+          else delete c.currentProperty;
+          rerender();
+        }));
+    }
+    if (c.currentProperty !== undefined) {
+      new Setting(row).setName("Current note property")
+        .setDesc("Read this property from the open note. Use Is for an exact match with any list entry.")
+        .addText(t => t.setPlaceholder("categories").setValue(c.currentProperty ?? "").onChange(v => { c.currentProperty = v; }));
+    } else if (needsValue(c.op)) {
       const input = new Setting(row).setName("Match value");
       if (c.op === "oneOf" || c.op === "notOneOf") input.setDesc("Separate values with commas.");
       if (c.field === "folder") input.setDesc("Leave blank for the vault root.");

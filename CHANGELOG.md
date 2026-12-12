@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1
+
+- Let Select, Multi-select and Title option filters read a property of the current note.
+- Refresh suggestions when referenced properties change, including lists and links.
+- Share source reads across notes while evaluating dependent filters separately.
+- Retain existing selections when a parent changes or becomes empty.
+
 ## 1.3.0
 
 - Add optional search and custom input for single-select fields.
